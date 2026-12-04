@@ -3,7 +3,7 @@ import { toast } from '@/components/toastStore';
 import { streamUrl } from '@/config/cloudinary';
 import type { PlaySource, RepeatMode } from '@/types/player';
 import type { Song } from '@/types/song';
-import { audioEngine, type EngineEvent } from './audioEngine';
+import { audioEngine, MEDIA_ERR_DECODE, type EngineEvent } from './audioEngine';
 import { loadVolume, saveVolume, type QueueSnapshot } from './playerPersistence';
 import { initMediaSession, updateMediaSession } from './mediaSession';
 import { moveItem, nextIndex, prevTarget, shuffleAround } from './queueLogic';
@@ -12,6 +12,13 @@ import { isDownloaded, offlineAudioUrl } from '@/features/offline/downloadsStore
 
 /** Start prefetching the next song this many seconds before the current one ends. */
 const PRELOAD_BEFORE_END_SEC = 10;
+/**
+ * Waits before each retry of a song that failed to load. A song that already played is fine,
+ * so its failures are network trouble (e.g. Wi-Fi dropping when the phone locks) and it gets
+ * more patience (~1 min) than a song that never started (which may be a broken file).
+ */
+export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000, 30000];
+const RETRIES_IF_NEVER_STARTED = 2;
 export const LIBRARY_SOURCE: PlaySource = { type: 'library', name: 'Library' };
 
 export interface PlayerState {
@@ -73,6 +80,42 @@ let objectUrl: string | null = null;
 /** Bumped on every load, so a slow read of a downloaded copy can't load over a newer song. */
 let loadToken = 0;
 
+// ---- recovery after a load or network error ------------------------------------------
+/** The loaded song has started playing at least once since it was chosen. */
+let startedCurrent = false;
+/** Retries used for the current song since it last played. */
+let retryAttempt = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let onlineListener: (() => void) | null = null;
+/** The element gave up after an error; play() must reload the song instead of resuming. */
+let needsReload = false;
+
+function cancelRecovery(): void {
+  if (retryTimer !== null) clearTimeout(retryTimer);
+  retryTimer = null;
+  if (onlineListener) window.removeEventListener('online', onlineListener);
+  onlineListener = null;
+}
+
+/** Reloads the current song where it was, playing again if it was playing. */
+function resumeCurrent(): void {
+  cancelRecovery();
+  const s = get();
+  loadCurrent(s.positionSec, s.isPlaying, 'recover');
+}
+
+/** Offline: keep the song and position, and carry on as soon as the connection is back. */
+function waitForConnection(): void {
+  cancelRecovery();
+  needsReload = true;
+  set({ isBuffering: get().isPlaying });
+  onlineListener = () => {
+    retryAttempt = 0;
+    resumeCurrent();
+  };
+  window.addEventListener('online', onlineListener);
+}
+
 const OFFLINE_NO_DOWNLOADS =
   "You're offline. Download songs while you're online to listen without a connection.";
 
@@ -107,21 +150,43 @@ export function setPlayCountedHandler(handler: ((song: Song) => void) | null): v
   onPlayCounted = handler;
 }
 
-function loadCurrent(startAt: number, autoplay: boolean): void {
+/**
+ * How a load started, which decides what happens when there is no connection:
+ * - `fresh`: the user picked a song. Offline, jump to a downloaded one or say why not.
+ * - `auto`: the previous song ended. Offline, jump to a downloaded one or wait for the connection.
+ * - `recover`: reloading the same song after an error. Offline, wait for the connection.
+ */
+type LoadMode = 'fresh' | 'auto' | 'recover';
+
+function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh'): void {
   let song = currentSong();
   if (!song) return;
+  cancelRecovery();
+  if (mode !== 'recover') {
+    startedCurrent = false;
+    retryAttempt = 0;
+  }
   if (!navigator.onLine && !isDownloaded(song.id)) {
     // Offline: only downloaded songs can play, so move to the next one that is.
-    const alt = nextDownloadedIndex(get().index);
+    const alt = mode === 'recover' ? null : nextDownloadedIndex(get().index);
     if (alt === null) {
-      if (autoplay) stopWithMessage(OFFLINE_NO_DOWNLOADS);
+      if (mode === 'fresh') {
+        if (autoplay) stopWithMessage(OFFLINE_NO_DOWNLOADS);
+        return;
+      }
+      set({ positionSec: startAt, durationSec: song.durationSec, isPlaying: autoplay });
+      waitForConnection();
       return;
     }
     set({ index: alt });
     song = currentSong()!;
     startAt = 0;
+    startedCurrent = false;
+    retryAttempt = 0;
   }
-  playTracker.reset();
+  needsReload = false;
+  // Reloading the same song keeps what has been listened to so far.
+  if (mode !== 'recover') playTracker.reset();
   set({
     positionSec: startAt,
     durationSec: song.durationSec,
@@ -150,9 +215,9 @@ function loadCurrent(startAt: number, autoplay: boolean): void {
   });
 }
 
-function goTo(index: number): void {
+function goTo(index: number, mode: LoadMode = 'fresh'): void {
   set({ index });
-  loadCurrent(0, true);
+  loadCurrent(0, true, mode);
 }
 
 /** Manual "next" wraps unless repeat is off; natural song ends follow the repeat setting. */
@@ -186,7 +251,58 @@ function handleEnded(): void {
     set({ isPlaying: false, positionSec: s.durationSec });
     return;
   }
-  goTo(n);
+  goTo(n, 'auto');
+}
+
+/**
+ * A load or playback error. Retries the song where it was (with growing waits), waits for the
+ * connection when offline, and skips only songs that never started and keep failing.
+ */
+function handleError(code: number): void {
+  const song = currentSong();
+  if (!song) return;
+  cancelRecovery();
+  const offline = !navigator.onLine && !isDownloaded(song.id);
+
+  if (offline) {
+    // Between songs with downloads available: play one of those (see failCurrent).
+    if (!startedCurrent && nextDownloadedIndex(get().index) !== null) {
+      failCurrent();
+      return;
+    }
+    waitForConnection();
+    return;
+  }
+
+  // A decode error is a broken file: retrying won't help.
+  const maxRetries =
+    code === MEDIA_ERR_DECODE
+      ? 0
+      : startedCurrent
+        ? RETRY_DELAYS_MS.length
+        : RETRIES_IF_NEVER_STARTED;
+  if (retryAttempt < maxRetries) {
+    const delay = RETRY_DELAYS_MS[retryAttempt];
+    retryAttempt++;
+    needsReload = true;
+    if (get().isPlaying) set({ isBuffering: true });
+    retryTimer = setTimeout(resumeCurrent, delay);
+    // Coming back online is the best moment to try; don't wait out the timer.
+    onlineListener = resumeCurrent;
+    window.addEventListener('online', onlineListener);
+    return;
+  }
+
+  if (startedCurrent) {
+    // The song played before, so the file is fine: stop here rather than skip it.
+    needsReload = true;
+    retryAttempt = 0;
+    audioEngine.pause();
+    set({ isPlaying: false, isBuffering: false });
+    toast.error('Lost the connection. Press play to try again.');
+    return;
+  }
+  failCurrent();
 }
 
 /** A song that can't be played is skipped; stops if every song in the queue fails in a row. */
@@ -232,6 +348,10 @@ function handleEngineEvent(e: EngineEvent): void {
       break;
     case 'playing':
       consecutiveFailures = 0;
+      startedCurrent = true;
+      retryAttempt = 0;
+      needsReload = false;
+      cancelRecovery();
       set({ isPlaying: true, isBuffering: false, needsTap: false });
       break;
     case 'paused':
@@ -250,7 +370,7 @@ function handleEngineEvent(e: EngineEvent): void {
       handleEnded();
       break;
     case 'error':
-      failCurrent();
+      handleError(e.code);
       break;
   }
 }
@@ -297,13 +417,22 @@ export const usePlayerStore = create<PlayerState>(() => ({
       loadCurrent(0, true);
       return;
     }
+    if (needsReload) {
+      // The element gave up after an error; load the song again where it stopped.
+      set({ isPlaying: true, needsTap: false });
+      retryAttempt = 0;
+      resumeCurrent();
+      return;
+    }
     set({ isPlaying: true, needsTap: false });
     audioEngine.play();
   },
 
   pause: () => {
+    // Paused by the user: don't start playing again when a retry or the connection comes back.
+    cancelRecovery();
     audioEngine.pause();
-    set({ isPlaying: false });
+    set(needsReload ? { isPlaying: false, isBuffering: false } : { isPlaying: false });
   },
 
   togglePlay: () => {

@@ -25,6 +25,10 @@ show that the app is offline and offer to play the downloaded songs.
 3. Player: a downloaded song always plays from the device copy (even online; saves data). Offline, a
    song that isn't downloaded is skipped to the next downloaded one in the queue; with none, playback
    stops with "You're offline. Download songs while you're online…". No prefetch for downloaded songs.
+   *(Changed later:* when the connection drops by itself — mid-song, or when a song ends and the next
+   one isn't downloaded — the player now waits for the connection and carries on, instead of
+   stopping. The message above is still shown when the user starts playback while offline. See
+   phase 3, "Audio engine".)
 4. UI:
    - Song menu (every song list): **Download** / **Downloading…** / **Remove download**; a small
      downloaded icon (or progress ring) after the title.

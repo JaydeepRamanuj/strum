@@ -23,7 +23,12 @@ UI components ──actions──► playerStore (Zustand) ──commands──�
 - `load(url)`, `play()`, `pause()`, `seek(sec)`, `setVolume(v)`.
 - Emits events to the store; throttles `timeupdate` to ~4 Hz.
 - Handles `play()` promise rejection (autoplay policy) → sets `isPlaying=false` and shows "Tap to play".
-- On `error`: retry once, then mark song unplayable and skip to next with a toast.
+- On `error`: the engine reports the `MediaError` code; the **store** recovers (changed after launch, see below).
+  - Retries reload the song **at the same position** and keep playing (a bare `audio.load()` would pause and rewind silently).
+  - A song that already played gets retries with growing waits (1 s … 30 s, ~1 min total), and an immediate retry when the `online` event fires. If all fail it **stops** with "Lost the connection. Press play to try again." (play reloads it where it was), instead of skipping a song that works.
+  - A song that never started gets 2 retries, then is skipped with a toast. A decode error (broken file) is skipped right away.
+  - Offline with a streamed song (mid-song or when the next song starts): wait for the connection, then carry on where it was. Explicit plays while offline keep the phase 9 behaviour.
+  - Why: playback stopped for good on phones with a locked screen when the network blipped (Wi-Fi sleep / handover).
 - **Preload next track:** a second hidden `Audio` element pre-fetches the next song's first bytes ~10 s before the current one ends for near-gapless transitions.
 
 ### 3.2 Player store

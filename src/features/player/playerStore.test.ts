@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useToastStore } from '@/components/toastStore';
 import type { Song } from '@/types/song';
 
 const engine = vi.hoisted(() => ({
-  listeners: [] as Array<(e: { type: string; positionSec?: number; durationSec?: number }) => void>,
+  listeners: [] as Array<
+    (e: { type: string; positionSec?: number; durationSec?: number; code?: number }) => void
+  >,
   load: vi.fn(),
   play: vi.fn(),
   pause: vi.fn(),
@@ -19,7 +21,7 @@ vi.mock('./audioEngine', () => {
     engine.listeners.push(l);
     return () => undefined;
   });
-  return { audioEngine: engine };
+  return { audioEngine: engine, MEDIA_ERR_DECODE: 3 };
 });
 
 const offline = vi.hoisted(() => ({ downloaded: new Set<string>() }));
@@ -34,7 +36,12 @@ vi.mock('@/config/cloudinary', () => ({
   streamUrl: (publicId: string) => `https://stream/${publicId}`,
 }));
 
-import { LIBRARY_SOURCE, setPlayCountedHandler, usePlayerStore } from './playerStore';
+import {
+  LIBRARY_SOURCE,
+  RETRY_DELAYS_MS,
+  setPlayCountedHandler,
+  usePlayerStore,
+} from './playerStore';
 
 const song = (id: string, durationSec = 200): Song =>
   ({
@@ -58,9 +65,20 @@ const song = (id: string, durationSec = 200): Song =>
 
 const songs = ['a', 'b', 'c', 'd'].map((id) => song(id));
 const store = () => usePlayerStore.getState();
-const emit = (e: { type: string; positionSec?: number; durationSec?: number }) =>
+const emit = (e: { type: string; positionSec?: number; durationSec?: number; code?: number }) =>
   engine.listeners.forEach((l) => l(e));
 const currentId = () => store().queue[store().index]?.id;
+
+/** A song that never started fails its first load and both retries. */
+const failUntilSkipped = () => {
+  emit({ type: 'error', code: 4 });
+  vi.advanceTimersByTime(RETRY_DELAYS_MS[0]);
+  emit({ type: 'error', code: 4 });
+  vi.advanceTimersByTime(RETRY_DELAYS_MS[1]);
+  emit({ type: 'error', code: 4 });
+};
+
+const setOnline = (online: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -71,6 +89,8 @@ beforeEach(() => {
     originalQueue: [],
     index: 0,
     isPlaying: false,
+    isBuffering: false,
+    needsTap: false,
     positionSec: 0,
     durationSec: 0,
     shuffle: false,
@@ -78,6 +98,11 @@ beforeEach(() => {
     source: null,
   });
   useToastStore.setState({ toasts: [] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('playList', () => {
@@ -161,9 +186,17 @@ describe('engine events', () => {
     expect(store().isPlaying).toBe(false);
   });
 
-  it('skips an unplayable song with a toast', () => {
+  it('skips an unplayable song with a toast once its retries fail', () => {
+    vi.useFakeTimers();
     store().playList(songs, 0, LIBRARY_SOURCE);
-    emit({ type: 'error' });
+    emit({ type: 'error', code: 4 });
+    expect(currentId()).toBe('a'); // first a retry, not a skip
+    engine.load.mockClear();
+    vi.advanceTimersByTime(RETRY_DELAYS_MS[0]);
+    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 0);
+    emit({ type: 'error', code: 4 });
+    vi.advanceTimersByTime(RETRY_DELAYS_MS[1]);
+    emit({ type: 'error', code: 4 });
     expect(currentId()).toBe('b');
     expect(useToastStore.getState().toasts[0].message).toMatch(/Song a/);
   });
@@ -351,11 +384,119 @@ describe('playing while offline', () => {
   });
 
   it('still skips an unplayable song when online', () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    vi.useFakeTimers();
+    setOnline(true);
     store().playList(songs, 0, LIBRARY_SOURCE);
-    emit({ type: 'error' });
+    failUntilSkipped();
     expect(currentId()).toBe('b');
-    vi.restoreAllMocks();
+  });
+
+  it('waits for the connection mid-song and resumes at the same spot', () => {
+    store().playList(songs, 0, LIBRARY_SOURCE);
+    emit({ type: 'playing' });
+    emit({ type: 'time', positionSec: 42, durationSec: 200 });
+    setOnline(false);
+    emit({ type: 'error', code: 2 });
+
+    expect(currentId()).toBe('a');
+    expect(store().isPlaying).toBe(true);
+    expect(store().isBuffering).toBe(true);
+    engine.load.mockClear();
+
+    setOnline(true);
+    window.dispatchEvent(new Event('online'));
+    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 42);
+    expect(engine.play).toHaveBeenCalled();
+  });
+
+  it('when a song ends offline with nothing downloaded, plays the next one once back online', () => {
+    store().playList(songs, 0, LIBRARY_SOURCE);
+    engine.load.mockClear();
+    setOnline(false);
+    emit({ type: 'ended' });
+
+    expect(currentId()).toBe('b');
+    expect(store().isPlaying).toBe(true);
+    expect(engine.load).not.toHaveBeenCalled();
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+
+    setOnline(true);
+    window.dispatchEvent(new Event('online'));
+    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/b', 0);
+  });
+
+  it('pausing while waiting for the connection stays paused when it returns', () => {
+    store().playList(songs, 0, LIBRARY_SOURCE);
+    emit({ type: 'playing' });
+    setOnline(false);
+    emit({ type: 'error', code: 2 });
+    store().pause();
+    expect(store().isBuffering).toBe(false);
+    engine.load.mockClear();
+
+    setOnline(true);
+    window.dispatchEvent(new Event('online'));
+    expect(engine.load).not.toHaveBeenCalled();
+  });
+});
+
+describe('recovering from errors online', () => {
+  it('reloads a song that was playing at the same position and keeps playing', () => {
+    vi.useFakeTimers();
+    store().playList(songs, 0, LIBRARY_SOURCE);
+    emit({ type: 'playing' });
+    emit({ type: 'time', positionSec: 42, durationSec: 200 });
+    engine.play.mockClear();
+
+    emit({ type: 'error', code: 2 });
+    expect(store().isPlaying).toBe(true);
+    expect(store().isBuffering).toBe(true);
+
+    vi.advanceTimersByTime(RETRY_DELAYS_MS[0]);
+    expect(engine.load).toHaveBeenLastCalledWith('https://stream/pid/a', 42);
+    expect(engine.play).toHaveBeenCalled();
+    expect(currentId()).toBe('a');
+  });
+
+  it('retries sooner when the connection comes back', () => {
+    vi.useFakeTimers();
+    store().playList(songs, 0, LIBRARY_SOURCE);
+    emit({ type: 'playing' });
+    emit({ type: 'time', positionSec: 10, durationSec: 200 });
+    emit({ type: 'error', code: 2 });
+    engine.load.mockClear();
+    window.dispatchEvent(new Event('online'));
+    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 10);
+  });
+
+  it('stops instead of skipping a song that played, and play loads it again where it was', () => {
+    vi.useFakeTimers();
+    store().playList(songs, 0, LIBRARY_SOURCE);
+    emit({ type: 'playing' });
+    emit({ type: 'time', positionSec: 42, durationSec: 200 });
+    for (const delay of RETRY_DELAYS_MS) {
+      emit({ type: 'error', code: 2 });
+      vi.advanceTimersByTime(delay);
+    }
+    emit({ type: 'error', code: 2 });
+
+    expect(currentId()).toBe('a');
+    expect(store().isPlaying).toBe(false);
+    expect(useToastStore.getState().toasts.map((t) => t.message)).toContain(
+      'Lost the connection. Press play to try again.',
+    );
+
+    engine.load.mockClear();
+    store().play();
+    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 42);
+    expect(store().isPlaying).toBe(true);
+  });
+
+  it('skips a broken file (decode error) without retrying', () => {
+    vi.useFakeTimers();
+    store().playList(songs, 0, LIBRARY_SOURCE);
+    emit({ type: 'error', code: 3 });
+    expect(currentId()).toBe('b');
   });
 });
 

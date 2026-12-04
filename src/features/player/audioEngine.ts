@@ -5,9 +5,14 @@
 
 export type EngineEvent =
   | { type: 'time'; positionSec: number; durationSec: number }
+  /** `code` is the MediaError code (see MEDIA_ERR_*), or 0 when the browser gave none. */
+  | { type: 'error'; code: number }
   | {
-      type: 'playing' | 'paused' | 'waiting' | 'canplay' | 'ended' | 'error' | 'blocked';
+      type: 'playing' | 'paused' | 'waiting' | 'canplay' | 'ended' | 'blocked';
     };
+
+/** MediaError code for a broken file (the MediaError global is missing in jsdom). */
+export const MEDIA_ERR_DECODE = 3;
 
 type Listener = (event: EngineEvent) => void;
 
@@ -18,8 +23,13 @@ class AudioEngine {
   private audio: HTMLAudioElement | null = null;
   private prefetchEl: HTMLAudioElement | null = null;
   private listeners = new Set<Listener>();
-  private retried = false;
   private pendingStart = 0;
+  /**
+   * True from load() until the new source's metadata arrives. Loading resets the element to
+   * 0:00 before the start position is applied; that reset must not reach the store, or a
+   * retry after a second error would start the song over.
+   */
+  private loadingSource = false;
   private lastTimeEmit = 0;
 
   subscribe(listener: Listener): () => void {
@@ -31,8 +41,8 @@ class AudioEngine {
 
   /** Starts loading `url`; playback begins only when play() is called. */
   load(url: string, startAt = 0): void {
-    this.retried = false;
     this.pendingStart = startAt;
+    this.loadingSource = true;
     const el = this.el();
     el.src = url;
     el.load();
@@ -45,7 +55,8 @@ class AudioEngine {
       if (err instanceof DOMException && err.name === 'NotAllowedError') {
         this.emit({ type: 'blocked' });
       }
-      // Other failures (e.g. AbortError when the source changes) are handled via the error event.
+      // Other failures (e.g. AbortError when load() replaces the source) are expected or
+      // reported through the error event.
     });
   }
 
@@ -97,6 +108,7 @@ class AudioEngine {
 
   private bind(audio: HTMLAudioElement): void {
     audio.addEventListener('timeupdate', () => {
+      if (this.loadingSource) return;
       const now = performance.now();
       if (now - this.lastTimeEmit < TIME_EVENT_INTERVAL_MS) return;
       this.lastTimeEmit = now;
@@ -108,6 +120,7 @@ class AudioEngine {
     });
 
     audio.addEventListener('loadedmetadata', () => {
+      this.loadingSource = false;
       if (this.pendingStart > 0) {
         audio.currentTime = this.pendingStart;
         this.pendingStart = 0;
@@ -124,13 +137,10 @@ class AudioEngine {
     audio.addEventListener('ended', () => this.emit({ type: 'ended' }));
 
     audio.addEventListener('error', () => {
-      // One retry for flaky networks, then give up and let the store skip the song.
-      if (!this.retried && audio.src) {
-        this.retried = true;
-        audio.load();
-        return;
-      }
-      this.emit({ type: 'error' });
+      // The store decides whether to retry, wait for the connection, or skip the song.
+      // (Retrying here with a bare load() would pause and rewind the song without saying so.)
+      if (!audio.src) return;
+      this.emit({ type: 'error', code: audio.error?.code ?? 0 });
     });
   }
 }
