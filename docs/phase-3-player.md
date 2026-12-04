@@ -77,7 +77,7 @@ Rules:
   - Desktop bar: cover, title/artist, prev / play-pause / next, shuffle, repeat, seek bar with times, volume slider, queue button.
   - Mobile mini: cover, title/artist, play-pause, thin progress line; tap opens Now Playing; swipe up also opens.
 - **NowPlaying** (`/now-playing` on mobile, side panel on desktop): large cover, title/artist/album, seek bar, all controls, "Playing from <source>".
-- **QueuePanel:** "Now playing", "Next up" list with drag reorder (`@dnd-kit`), remove, clear.
+- **QueuePanel:** "Now playing", "Next up" list with drag reorder (`@dnd-kit`), remove, clear. Desktop: right-hand panel; the page shrinks by the panel width (`md:pr-96` on the layout) so nothing is hidden behind it. Mobile: bottom sheet with a backdrop (tap to close), opened from Now Playing — which renders its own `QueuePanel` because that route is outside `AppLayout`, and closes it on leave.
 - **SeekBar:** pointer-drag with preview time, doesn't fight `timeupdate` while dragging; shows buffered range.
 - Visual "now playing" indicator (animated bars) on the active row in any song list.
 - Wire library row actions from Phase 2: Play, Play next, Add to queue. Double-click / tap a row = play library from that song.

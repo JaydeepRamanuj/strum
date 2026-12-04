@@ -1,10 +1,11 @@
 import { ChevronDown, ListMusic, ListPlus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Cover } from '@/components/Cover';
 import { IconButton } from '@/components/IconButton';
 import { AddToPlaylistDialog } from '@/features/playlists/AddToPlaylistDialog';
 import { PlaybackControls } from './PlaybackControls';
+import { QueuePanel } from './QueuePanel';
 import { SeekBar } from './SeekBar';
 import { usePlayerStore } from './playerStore';
 
@@ -16,6 +17,10 @@ export function NowPlayingPage() {
   const needsTap = usePlayerStore((s) => s.needsTap);
   const setQueueOpen = usePlayerStore((s) => s.setQueueOpen);
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
+
+  // This page sits outside the app layout, so it shows the queue sheet itself. Close the sheet
+  // when leaving, or it would pop up over the page underneath.
+  useEffect(() => () => setQueueOpen(false), [setQueueOpen]);
 
   return (
     <main className="flex min-h-dvh flex-col gap-6 px-6 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
@@ -76,6 +81,7 @@ export function NowPlayingPage() {
       {addingToPlaylist && song && (
         <AddToPlaylistDialog songIds={[song.id]} onClose={() => setAddingToPlaylist(false)} />
       )}
+      <QueuePanel />
     </main>
   );
 }
