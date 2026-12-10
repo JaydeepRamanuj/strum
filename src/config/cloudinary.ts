@@ -26,6 +26,11 @@ export function streamUrl(publicId: string, config = defaultConfig()): string {
     : `${base}/br_128k,f_mp3/${publicId}.mp3`;
 }
 
+/** Whether the stream for a song of this upload format is MP3 (so songs can be joined gaplessly). */
+export function streamIsMp3(format: string, config = defaultConfig()): boolean {
+  return config.streamQuality !== 'original' || format.toLowerCase() === 'mp3';
+}
+
 /** Square, auto-format cover image. */
 export function coverUrl(publicId: string, size: number, config = defaultConfig()): string {
   const px = Math.max(1, Math.round(size));

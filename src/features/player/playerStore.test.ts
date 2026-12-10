@@ -2,16 +2,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useToastStore } from '@/components/toastStore';
 import type { Song } from '@/types/song';
 
+type EngineTestEvent = {
+  type: string;
+  positionSec?: number;
+  durationSec?: number;
+  code?: number;
+  id?: string;
+  playing?: boolean;
+};
+
 const engine = vi.hoisted(() => ({
-  listeners: [] as Array<
-    (e: { type: string; positionSec?: number; durationSec?: number; code?: number }) => void
-  >,
+  listeners: [] as Array<(e: EngineTestEvent) => void>,
   load: vi.fn(),
   play: vi.fn(),
   pause: vi.fn(),
   seek: vi.fn(),
   setVolume: vi.fn(),
   setMuted: vi.fn(),
+  setNext: vi.fn(),
+  hasLocal: vi.fn(() => false),
   subscribe: vi.fn(),
 }));
 
@@ -33,6 +42,7 @@ vi.mock('@/features/offline/downloadsStore', () => ({
 
 vi.mock('@/config/cloudinary', () => ({
   streamUrl: (publicId: string) => `https://stream/${publicId}`,
+  streamIsMp3: () => true,
 }));
 
 import {
@@ -64,9 +74,10 @@ const song = (id: string, durationSec = 200): Song =>
   }) as Song;
 
 const songs = ['a', 'b', 'c', 'd'].map((id) => song(id));
+/** A track the engine was given, by URL. */
+const trk = (url: string) => expect.objectContaining({ url });
 const store = () => usePlayerStore.getState();
-const emit = (e: { type: string; positionSec?: number; durationSec?: number; code?: number }) =>
-  engine.listeners.forEach((l) => l(e));
+const emit = (e: EngineTestEvent) => engine.listeners.forEach((l) => l(e));
 const currentId = () => store().queue[store().index]?.id;
 
 /** A song that never started fails its first load and both retries. */
@@ -86,8 +97,6 @@ const okResponse = (url: string) => ({
   body: null,
   blob: () => Promise.resolve({ from: url }),
 });
-/** Lets a preload (fetch → blob → object URL) finish. */
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   offline.downloaded.clear();
@@ -127,7 +136,7 @@ describe('playList', () => {
   it('loads and plays the chosen song', () => {
     store().playList(songs, 2, LIBRARY_SOURCE);
     expect(currentId()).toBe('c');
-    expect(engine.load).toHaveBeenLastCalledWith('https://stream/pid/c', 0);
+    expect(engine.load).toHaveBeenLastCalledWith(trk('https://stream/pid/c'), 0);
     expect(engine.play).toHaveBeenCalled();
     expect(store().source).toEqual(LIBRARY_SOURCE);
   });
@@ -211,7 +220,7 @@ describe('engine events', () => {
     expect(currentId()).toBe('a'); // first a retry, not a skip
     engine.load.mockClear();
     vi.advanceTimersByTime(RETRY_DELAYS_MS[0]);
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 0);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/a'), 0);
     emit({ type: 'error', code: 4 });
     vi.advanceTimersByTime(RETRY_DELAYS_MS[1]);
     emit({ type: 'error', code: 4 });
@@ -301,7 +310,7 @@ describe('restore', () => {
     });
     expect(currentId()).toBe('b');
     expect(store().positionSec).toBe(42);
-    expect(engine.load).toHaveBeenLastCalledWith('https://stream/pid/b', 42);
+    expect(engine.load).toHaveBeenLastCalledWith(trk('https://stream/pid/b'), 42);
     expect(engine.play).not.toHaveBeenCalled();
   });
 });
@@ -379,7 +388,7 @@ describe('playing while offline', () => {
     offline.downloaded.add('c');
     store().playList(songs, 0, LIBRARY_SOURCE);
     expect(currentId()).toBe('c');
-    await vi.waitFor(() => expect(engine.load).toHaveBeenCalledWith('blob:offline/c', 0));
+    await vi.waitFor(() => expect(engine.load).toHaveBeenCalledWith(trk('blob:offline/c'), 0));
     expect(engine.play).toHaveBeenCalled();
     vi.restoreAllMocks();
   });
@@ -391,7 +400,7 @@ describe('playing while offline', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     emit({ type: 'error' });
     expect(currentId()).toBe('d');
-    await vi.waitFor(() => expect(engine.load).toHaveBeenLastCalledWith('blob:offline/d', 0));
+    await vi.waitFor(() => expect(engine.load).toHaveBeenLastCalledWith(trk('blob:offline/d'), 0));
     vi.restoreAllMocks();
   });
 
@@ -417,7 +426,7 @@ describe('playing while offline', () => {
 
     setOnline(true);
     window.dispatchEvent(new Event('online'));
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 42);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/a'), 42);
     expect(engine.play).toHaveBeenCalled();
   });
 
@@ -434,7 +443,7 @@ describe('playing while offline', () => {
 
     setOnline(true);
     window.dispatchEvent(new Event('online'));
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/b', 0);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/b'), 0);
   });
 
   it('pausing while waiting for the connection stays paused when it returns', () => {
@@ -465,7 +474,7 @@ describe('recovering from errors online', () => {
     expect(store().isBuffering).toBe(true);
 
     vi.advanceTimersByTime(RETRY_DELAYS_MS[0]);
-    expect(engine.load).toHaveBeenLastCalledWith('https://stream/pid/a', 42);
+    expect(engine.load).toHaveBeenLastCalledWith(trk('https://stream/pid/a'), 42);
     expect(engine.play).toHaveBeenCalled();
     expect(currentId()).toBe('a');
   });
@@ -478,7 +487,7 @@ describe('recovering from errors online', () => {
     emit({ type: 'error', code: 2 });
     engine.load.mockClear();
     window.dispatchEvent(new Event('online'));
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 10);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/a'), 10);
   });
 
   it('stops instead of skipping a song that played, and play loads it again where it was', () => {
@@ -500,7 +509,7 @@ describe('recovering from errors online', () => {
 
     engine.load.mockClear();
     store().play();
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 42);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/a'), 42);
     expect(store().isPlaying).toBe(true);
   });
 
@@ -516,8 +525,8 @@ describe('downloaded songs', () => {
   it('plays the copy on this device instead of streaming, even online', async () => {
     offline.downloaded.add('b');
     store().playList(songs, 1, LIBRARY_SOURCE);
-    await vi.waitFor(() => expect(engine.load).toHaveBeenCalledWith('blob:offline/b', 0));
-    expect(engine.load).not.toHaveBeenCalledWith('https://stream/pid/b', 0);
+    await vi.waitFor(() => expect(engine.load).toHaveBeenCalledWith(trk('blob:offline/b'), 0));
+    expect(engine.load).not.toHaveBeenCalledWith(trk('https://stream/pid/b'), 0);
   });
 
   it('a slow offline read does not load over a newer song', async () => {
@@ -526,8 +535,8 @@ describe('downloaded songs', () => {
     store().next(); // b streams right away
     await Promise.resolve();
     await Promise.resolve();
-    expect(engine.load).toHaveBeenLastCalledWith('https://stream/pid/b', 0);
-    expect(engine.load).not.toHaveBeenCalledWith('blob:offline/a', 0);
+    expect(engine.load).toHaveBeenLastCalledWith(trk('https://stream/pid/b'), 0);
+    expect(engine.load).not.toHaveBeenCalledWith(trk('blob:offline/a'), 0);
   });
 });
 
@@ -549,7 +558,7 @@ describe('stall watchdog', () => {
     engine.load.mockClear();
 
     vi.advanceTimersByTime(STALL_TIMEOUT_MS + RETRY_DELAYS_MS[0]);
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 42);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/a'), 42);
     expect(store().isPlaying).toBe(true);
   });
 
@@ -557,7 +566,7 @@ describe('stall watchdog', () => {
     store().playList(songs, 0, LIBRARY_SOURCE);
     engine.load.mockClear();
     vi.advanceTimersByTime(STALL_TIMEOUT_MS + RETRY_DELAYS_MS[0]);
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 0);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/a'), 0);
   });
 
   it.each([
@@ -628,7 +637,7 @@ describe('recovering when the app comes back', () => {
     emit({ type: 'error', code: 2 });
     engine.load.mockClear();
     comeBack();
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 42);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/a'), 42);
   });
 
   it.each([
@@ -641,7 +650,7 @@ describe('recovering when the app comes back', () => {
     // Time passes without timers running, as in a suspended app.
     vi.setSystemTime(Date.now() + STALL_TIMEOUT_MS);
     act();
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 42);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/a'), 42);
   });
 
   it('leaves a healthy or paused player alone', () => {
@@ -655,66 +664,107 @@ describe('recovering when the app comes back', () => {
   });
 });
 
-describe('preloading the next song', () => {
-  const blobB = 'blob:preload/https://stream/pid/b';
-
-  it('starts from the middle of the song, not before', async () => {
+describe('next song for the engine', () => {
+  it('is handed over from the middle of the song, not before', () => {
     playTo(50);
-    expect(fetchMock).not.toHaveBeenCalledWith(
-      'https://stream/pid/b',
-      expect.not.objectContaining({ headers: expect.anything() }),
-    );
+    expect(engine.setNext).not.toHaveBeenCalledWith(trk('https://stream/pid/b'));
     emit({ type: 'time', positionSec: 100, durationSec: 200 });
-    await flush();
-    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+    expect(engine.setNext).toHaveBeenLastCalledWith(trk('https://stream/pid/b'));
   });
 
-  it('plays the preloaded copy when the song ends, even with the connection gone', async () => {
+  it('follows the queue when another song is queued next', () => {
     playTo(150);
-    await flush();
-    setOnline(false);
-    emit({ type: 'ended' });
-    expect(currentId()).toBe('b');
-    expect(engine.load).toHaveBeenLastCalledWith(blobB, 0);
-    expect(engine.play).toHaveBeenCalled();
+    store().playNext(song('x'));
+    expect(engine.setNext).toHaveBeenLastCalledWith(trk('https://stream/pid/x'));
   });
 
-  it.each([
-    ['another song is queued next', () => store().playNext(song('x'))],
-    ['repeat one is chosen', () => usePlayerStore.setState({ repeat: 'one' })],
-  ])('throws the copy away when %s', async (_name, act) => {
+  it('is the song itself under repeat one', () => {
+    usePlayerStore.setState({ repeat: 'one' });
     playTo(150);
-    await flush();
-    act();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith(blobB);
+    expect(engine.setNext).toHaveBeenLastCalledWith(trk('https://stream/pid/a'));
   });
 
-  it('streams when the preload failed', async () => {
-    fetchMock.mockRejectedValue(new TypeError('offline'));
-    playTo(150);
-    await flush();
-    emit({ type: 'ended' });
-    expect(engine.load).toHaveBeenLastCalledWith('https://stream/pid/b', 0);
+  it('is cleared when the queue changes before the middle', () => {
+    playTo(50);
+    engine.setNext.mockClear();
+    store().playNext(song('x'));
+    expect(engine.setNext).toHaveBeenLastCalledWith(null);
   });
 
-  it('streams, and cancels the preload, when it has not finished in time', () => {
-    let signal: AbortSignal | undefined;
-    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
-      signal = init.signal ?? signal;
-      return new Promise(() => undefined);
-    });
-    playTo(150);
-    emit({ type: 'ended' });
-    expect(engine.load).toHaveBeenLastCalledWith('https://stream/pid/b', 0);
-    expect(signal?.aborted).toBe(true);
+  it('is nothing after the last song with repeat off', () => {
+    playTo(150, 3);
+    expect(engine.setNext).not.toHaveBeenCalledWith(expect.anything());
   });
 
-  it('has a downloaded song ready, so it loads without waiting', async () => {
+  it('is the downloaded copy when there is one', async () => {
     offline.downloaded.add('b');
     playTo(150);
-    await flush();
-    emit({ type: 'ended' });
-    expect(engine.load).toHaveBeenLastCalledWith('blob:offline/b', 0);
+    await vi.waitFor(() => expect(engine.setNext).toHaveBeenLastCalledWith(trk('blob:offline/b')));
+  });
+
+  it('is not streamed while offline', () => {
+    setOnline(false);
+    playTo(150);
+    expect(engine.setNext).not.toHaveBeenCalledWith(trk('https://stream/pid/b'));
+  });
+});
+
+describe('moving into the next song without a reload', () => {
+  it('only changes the current song', () => {
+    playTo(150);
+    engine.load.mockClear();
+    emit({ type: 'advanced', id: 'b', playing: true });
+    expect(currentId()).toBe('b');
+    expect(engine.load).not.toHaveBeenCalled();
+    expect(store()).toMatchObject({ positionSec: 0, isPlaying: true, isBuffering: false });
+  });
+
+  it('gets the song after it ready once it plays', () => {
+    playTo(150);
+    fetchMock.mockClear();
+    emit({ type: 'advanced', id: 'b', playing: true });
+    expect(fetchMock).toHaveBeenCalledWith('https://stream/pid/c', expect.anything());
+  });
+
+  it('reloads the song if it never starts', () => {
+    vi.useFakeTimers();
+    playTo(150);
+    emit({ type: 'advanced', id: 'b', playing: false });
+    expect(store().isBuffering).toBe(true);
+    engine.load.mockClear();
+    vi.advanceTimersByTime(STALL_TIMEOUT_MS + RETRY_DELAYS_MS[0]);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/b'), 0);
+  });
+
+  it('stays on the song under repeat one', () => {
+    usePlayerStore.setState({ repeat: 'one' });
+    playTo(150);
+    emit({ type: 'advanced', id: 'a', playing: true });
+    expect(currentId()).toBe('a');
+    expect(store().positionSec).toBe(0);
+  });
+
+  it('finds the song if the queue changed just before', () => {
+    playTo(150);
+    emit({ type: 'advanced', id: 'c', playing: true });
+    expect(currentId()).toBe('c');
+  });
+
+  it('loads the right song if the one played is no longer queued', () => {
+    playTo(150);
+    emit({ type: 'advanced', id: 'gone', playing: true });
+    expect(currentId()).toBe('b');
+    expect(engine.load).toHaveBeenLastCalledWith(trk('https://stream/pid/b'), 0);
+  });
+
+  it('counts a play of the new song afresh', () => {
+    const counted = vi.fn();
+    setPlayCountedHandler(counted);
+    playTo(150);
+    emit({ type: 'advanced', id: 'b', playing: true });
+    for (let t = 1; t <= 40; t++) emit({ type: 'time', positionSec: t, durationSec: 200 });
+    expect(counted).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+    setPlayCountedHandler(null);
   });
 });
 
@@ -750,7 +800,7 @@ describe('play after the queue ended', () => {
     emit({ type: 'ended' });
     store().play();
     expect(currentId()).toBe('a');
-    expect(engine.load).toHaveBeenLastCalledWith('https://stream/pid/a', 0);
+    expect(engine.load).toHaveBeenLastCalledWith(trk('https://stream/pid/a'), 0);
   });
 
   it('carries on with a song added after the end', () => {
@@ -784,7 +834,7 @@ describe('pressing play while offline', () => {
 
     setOnline(true);
     window.dispatchEvent(new Event('online'));
-    expect(engine.load).toHaveBeenCalledWith('https://stream/pid/a', 42);
+    expect(engine.load).toHaveBeenCalledWith(trk('https://stream/pid/a'), 42);
   });
 
   it('loads a queue restored offline at its saved position later', () => {
@@ -792,6 +842,6 @@ describe('pressing play while offline', () => {
     store().restore({ songs, index: 1, positionSec: 42, source: LIBRARY_SOURCE });
     setOnline(true);
     store().play();
-    expect(engine.load).toHaveBeenLastCalledWith('https://stream/pid/b', 42);
+    expect(engine.load).toHaveBeenLastCalledWith(trk('https://stream/pid/b'), 42);
   });
 });

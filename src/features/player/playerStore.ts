@@ -1,17 +1,17 @@
 import { create } from 'zustand';
 import { toast } from '@/components/toastStore';
-import { streamUrl } from '@/config/cloudinary';
+import { streamIsMp3, streamUrl } from '@/config/cloudinary';
 import type { PlaySource, RepeatMode } from '@/types/player';
 import type { Song } from '@/types/song';
-import { audioEngine, MEDIA_ERR_DECODE, type EngineEvent } from './audioEngine';
+import { audioEngine, MEDIA_ERR_DECODE, type EngineEvent, type Track } from './audioEngine';
 import { loadVolume, saveVolume, type QueueSnapshot } from './playerPersistence';
 import { initMediaSession, updateMediaSession } from './mediaSession';
 import { moveItem, nextIndex, prevTarget, shuffleAround } from './queueLogic';
-import { keepPreloadOnly, preload, preloadReady, takePreload, warmStream } from './nextTrack';
+import { warmStream } from './nextTrack';
 import { createPlayTracker } from '@/features/stats/playTracker';
 import { isDownloaded, offlineAudioUrl } from '@/features/offline/downloadsStore';
 
-/** The next song is preloaded from the middle of the current one, or this long before its end. */
+/** The next song is handed to the engine (which downloads it) from the middle of the current one, or this long before its end. */
 const PRELOAD_BEFORE_END_SEC = 60;
 /** Playing but silent for this long (a hung load or stalled stream) counts as a network error. */
 export const STALL_TIMEOUT_MS = 12_000;
@@ -78,10 +78,6 @@ const set = (partial: Partial<PlayerState>) => usePlayerStore.setState(partial);
 const currentSong = (s: PlayerState = get()): Song | null => s.queue[s.index] ?? null;
 
 let consecutiveFailures = 0;
-/** Object URL that is loaded now (preloaded or downloaded); revoked when another song loads. */
-let objectUrl: string | null = null;
-/** Song that `objectUrl` holds, while it can still be used to reload that song. */
-let objectUrlSongId: string | null = null;
 /** Bumped on every load, so a slow read of a downloaded copy can't load over a newer song. */
 let loadToken = 0;
 
@@ -157,7 +153,16 @@ function recoverIfStuck(): void {
 
 /** The song can play without a connection. */
 function hasLocalAudio(songId: string): boolean {
-  return isDownloaded(songId) || preloadReady(songId) || objectUrlSongId === songId;
+  return isDownloaded(songId) || audioEngine.hasLocal(songId);
+}
+
+/** What the engine needs to stream a song (a downloaded copy replaces the URL). */
+function trackFor(song: Song): Track {
+  return {
+    id: song.id,
+    url: streamUrl(song.cloudinaryPublicId),
+    mp3: streamIsMp3(song.format ?? ''),
+  };
 }
 
 /** The song that plays when the current one ends, if it isn't a replay under repeat one. */
@@ -165,6 +170,11 @@ function upcomingSong(s: PlayerState = get()): Song | null {
   if (s.repeat === 'one') return null;
   const n = nextIndex(s.index, s.queue.length, s.repeat);
   return n === null ? null : s.queue[n];
+}
+
+/** The song the engine should join after the current one: under repeat one, the song itself. */
+function engineNextSong(s: PlayerState = get()): Song | null {
+  return s.repeat === 'one' ? currentSong(s) : upcomingSong(s);
 }
 
 const OFFLINE_NO_DOWNLOADS =
@@ -185,12 +195,6 @@ function stopWithMessage(message: string): void {
   audioEngine.pause();
   set({ isPlaying: false, isBuffering: false });
   toast.error(message);
-}
-
-function swapObjectUrl(next: string | null): void {
-  if (next === objectUrl) return;
-  if (objectUrl) URL.revokeObjectURL(objectUrl);
-  objectUrl = next;
 }
 
 // Top songs: tells the app when the current song has been listened to long enough to count.
@@ -254,11 +258,9 @@ function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh
   });
   armWatchdog();
   const token = ++loadToken;
-  const songId = song.id;
-  const start = (url: string, ownUrl: string | null) => {
-    audioEngine.load(url, startAt);
-    swapObjectUrl(ownUrl);
-    objectUrlSongId = ownUrl ? songId : null;
+  const track = trackFor(song);
+  const start = (t: Track) => {
+    audioEngine.load(t, startAt);
     if (autoplay) {
       // Time the new source from here, not from when a downloaded copy started being read.
       clearWatchdog();
@@ -266,24 +268,18 @@ function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh
       audioEngine.play();
     }
   };
-  // Already in memory (preloaded, or the copy this song was playing from): no waiting.
-  const ready = objectUrlSongId === songId ? objectUrl : takePreload(songId);
-  if (ready) {
-    start(ready, ready);
-    return;
-  }
-  if (!isDownloaded(song.id)) {
-    start(streamUrl(song.cloudinaryPublicId), null);
+  // Streamed, or already in the engine's memory (it uses that copy): no waiting.
+  if (!isDownloaded(song.id) || audioEngine.hasLocal(song.id)) {
+    start(track);
     return;
   }
   // Downloaded: play the copy on this device (falls back to streaming if it has gone missing).
-  const publicId = song.cloudinaryPublicId;
   void offlineAudioUrl(song.id).then((url) => {
     if (token !== loadToken) {
       if (url) URL.revokeObjectURL(url);
       return;
     }
-    start(url ?? streamUrl(publicId), url);
+    start(url ? { ...track, url } : track);
   });
 }
 
@@ -299,11 +295,48 @@ function nextFor(manual: boolean): number | null {
   return nextIndex(s.index, s.queue.length, repeat);
 }
 
-function maybePreload(positionSec: number, durationSec: number): void {
-  if (!startedCurrent || !get().isPlaying || !(durationSec > 0)) return;
-  if (positionSec < Math.min(durationSec / 2, durationSec - PRELOAD_BEFORE_END_SEC)) return;
-  const upNext = upcomingSong();
-  if (upNext) preload(upNext);
+/** Song whose downloaded copy is being read to hand to the engine as next. */
+let pendingNextId: string | null = null;
+
+/**
+ * Hands the engine the song that comes next, from the middle of the current song on, so it can
+ * be downloaded and joined on without a gap. With `drop`, also clears a next song that is no
+ * longer right (queue, order or repeat changed, or a seek back before the middle).
+ */
+function syncNext(drop = false): void {
+  const s = get();
+  const upNext = engineNextSong(s);
+  const { positionSec, durationSec } = s;
+  const due =
+    upNext !== null &&
+    startedCurrent &&
+    s.isPlaying &&
+    durationSec > 0 &&
+    positionSec >= Math.min(durationSec / 2, durationSec - PRELOAD_BEFORE_END_SEC);
+  if (!upNext || !due) {
+    if (drop) {
+      pendingNextId = null;
+      audioEngine.setNext(null);
+    }
+    return;
+  }
+  const isCurrent = upNext.id === currentSong(s)?.id;
+  if (isCurrent || !isDownloaded(upNext.id)) {
+    if (isCurrent || navigator.onLine) audioEngine.setNext(trackFor(upNext));
+    return;
+  }
+  if (audioEngine.hasLocal(upNext.id) || pendingNextId === upNext.id) return;
+  pendingNextId = upNext.id;
+  void offlineAudioUrl(upNext.id).then((url) => {
+    const wanted = pendingNextId === upNext.id && engineNextSong()?.id === upNext.id;
+    if (pendingNextId === upNext.id) pendingNextId = null;
+    if (!wanted) {
+      if (url) URL.revokeObjectURL(url);
+      return;
+    }
+    const track = trackFor(upNext);
+    audioEngine.setNext(url ? { ...track, url } : track);
+  });
 }
 
 /** Lets Cloudinary make the next song's transcode while the current song plays. */
@@ -342,8 +375,6 @@ function handleError(code: number): void {
   const song = currentSong();
   if (!song) return;
   cancelRecovery();
-  // A copy in memory that never started may be bad: stream the song on the next try.
-  if (!startedCurrent && objectUrlSongId === song.id) objectUrlSongId = null;
   const offline = !navigator.onLine && !hasLocalAudio(song.id);
 
   if (offline) {
@@ -414,33 +445,79 @@ function failCurrent(): void {
   goTo(n, patient ? 'auto' : 'fresh');
 }
 
+/** The current song has made sound: it isn't broken, and the next one can be got ready. */
+function markStarted(): void {
+  const isNewSong = !startedCurrent;
+  consecutiveFailures = 0;
+  startedCurrent = true;
+  retryAttempt = 0;
+  needsReload = false;
+  waitingForConnection = false;
+  if (isNewSong) warmUpNext();
+}
+
+/**
+ * The engine moved into the next song without stopping (see setNext). Only the store's idea of
+ * the current song changes; nothing is loaded.
+ */
+function handleAdvanced(id: string, playing: boolean): void {
+  const s = get();
+  let n = s.repeat === 'one' ? s.index : nextIndex(s.index, s.queue.length, s.repeat);
+  if (n === null || s.queue[n]?.id !== id) {
+    // The queue changed just now: find the song after the current one.
+    const found = s.queue.findIndex((song, i) => i > s.index && song.id === id);
+    n = found >= 0 ? found : null;
+  }
+  if (n === null) {
+    // Not in the queue any more: carry on with the song that should come next.
+    handleEnded();
+    return;
+  }
+  cancelRecovery();
+  queueEnded = false;
+  startedCurrent = false;
+  retryAttempt = 0;
+  // Reached automatically, like a song that ended: the phone is likely locked.
+  patient = true;
+  needsReload = false;
+  waitingForConnection = false;
+  pendingNextId = null;
+  playTracker.reset();
+  set({
+    index: n,
+    positionSec: 0,
+    durationSec: s.queue[n].durationSec,
+    isPlaying: true,
+    isBuffering: !playing,
+    needsTap: false,
+  });
+  if (playing) markStarted();
+  else armWatchdog();
+}
+
 function handleEngineEvent(e: EngineEvent): void {
   switch (e.type) {
     case 'time':
       // The position moving means sound is coming out, whatever was reported before.
       if (e.positionSec > get().positionSec + 0.05) clearWatchdog();
-      maybePreload(e.positionSec, e.durationSec);
       set({
         positionSec: e.positionSec,
         durationSec: e.durationSec > 0 ? e.durationSec : get().durationSec,
       });
+      syncNext();
       if (playTracker.tick(e.positionSec, get().durationSec)) {
         const song = currentSong();
         if (song) onPlayCounted?.(song);
       }
       break;
-    case 'playing': {
-      const isNewSong = !startedCurrent;
-      consecutiveFailures = 0;
-      startedCurrent = true;
-      retryAttempt = 0;
-      needsReload = false;
-      waitingForConnection = false;
+    case 'advanced':
+      handleAdvanced(e.id, e.playing);
+      break;
+    case 'playing':
+      markStarted();
       cancelRecovery();
       set({ isPlaying: true, isBuffering: false, needsTap: false });
-      if (isNewSong) warmUpNext();
       break;
-    }
     case 'paused':
       clearWatchdog();
       set({ isPlaying: false });
@@ -689,10 +766,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') recoverIfStuck();
 });
 
-// A preloaded song that is no longer next (queue, order or repeat changed) is thrown away.
+// The engine's next song follows the queue, order and repeat setting.
 usePlayerStore.subscribe((s, prev) => {
   if (s.queue === prev.queue && s.index === prev.index && s.repeat === prev.repeat) return;
-  keepPreloadOnly([s.queue[s.index]?.id, upcomingSong(s)?.id]);
+  syncNext(true);
 });
 
 initMediaSession({

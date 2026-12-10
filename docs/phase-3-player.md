@@ -20,7 +20,7 @@ UI components ──actions──► playerStore (Zustand) ──commands──�
 ### 3.1 Audio engine
 `src/features/player/audioEngine.ts`
 - Single `new Audio()`, `preload = 'auto'`, `crossOrigin = 'anonymous'`. It is the only audio element.
-- `load(url)`, `play()`, `pause()`, `seek(sec)`, `setVolume(v)`.
+- `load(track, startAt)`, `setNext(track)`, `play()`, `pause()`, `seek(sec)`, `setVolume(v)`. A track is `{ id, url, mp3 }` (changed in phase 10).
 - Emits events to the store (including `waiting` and `stalled`); throttles `timeupdate` to ~4 Hz.
 - Handles `play()` promise rejection (autoplay policy) → sets `isPlaying=false` and shows "Tap to play".
 - On `error`: the engine reports the `MediaError` code; the **store** recovers (changed after launch, see below).
@@ -33,13 +33,14 @@ UI components ──actions──► playerStore (Zustand) ──commands──�
 - **Coming back:** when the app becomes visible or the `online` event fires and the player should be playing but is stuck (waiting for the connection, a retry pending, or stalled), it reloads at once. Background timers are throttled or frozen on phones, so this can't be left to them.
 - **Play while offline** part-way through a song keeps the position and waits for the connection.
 
-#### Gapless-enough song changes (`nextTrack.ts`)
-Playback used to stop after a few songs on locked phones: at the end of a song the app fetched the next one from the network, and the silent gap let the OS suspend it. Three things close the gap:
-1. **Warm the transcode:** when a song starts, a 2-byte CORS `Range` request for the next song's `streamUrl` makes Cloudinary create the 128 kbps copy early. Skipped for downloaded songs and while offline.
-2. **Preload:** from the middle of a song (or 60 s before its end, whichever comes first) the whole next song is fetched into memory. Downloaded songs are read from the device into the same slot. At song end it plays from an object URL, with no network.
-3. **One slot:** it is thrown away when the queue, order or repeat setting makes a different song next. A failed preload is retried after 15 s; if it isn't ready when needed, the song streams as before.
+#### Song changes without a gap (phase 10)
+Playback used to stop after a few songs on locked phones, at the moment one song ended and the next should start. Preloading the next song into memory (handoff 14) was not enough: the element still stopped at each switch. Now:
+1. **Warm the transcode** (`nextTrack.ts`): when a song starts, a 2-byte CORS `Range` request for the next song's `streamUrl` makes Cloudinary create the 128 kbps copy early. Skipped for downloaded songs and while offline.
+2. **Next song to the engine:** from the middle of a song (or 60 s before its end, whichever comes first) the store calls `audioEngine.setNext(track)` (a downloaded song's copy is read from the device). The engine downloads it whole. The store clears or replaces it when the queue, order or repeat setting changes. Under repeat one, the next song is the song itself.
+3. **Continuous stream** (`mseStream.ts`, Android/desktop): the next song is appended to the same Media Source as the current one, so the element never stops; crossing into it is reported as `advanced` and the store only updates the current song. See `docs/phase-10-continuous-stream.md`.
+4. **Fallback** (iPhone, non-MP3 originals): the engine keeps the next song in memory and swaps the element's `src` when the song ends (also reported as `advanced`). If the next song isn't ready, the engine reports `ended` and the store loads it as before.
 
-Skipping songs wastes the preload's bandwidth (about 1 MB a minute of audio at 128 kbps, more with `original` quality).
+Skipping songs wastes the downloaded next song's bandwidth (about 1 MB a minute of audio at 128 kbps, more with `original` quality).
 
 ### 3.2 Player store
 `src/features/player/playerStore.ts`

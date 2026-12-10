@@ -32,6 +32,7 @@ Playlists can be made public too (see [phase-8-public-playlists-discover.md](pha
 | [phase-7-top-songs.md](phase-7-top-songs.md) | Play counts and the Top songs page |
 | [phase-8-public-playlists-discover.md](phase-8-public-playlists-discover.md) | Public playlists; Discover tabs for playlists and artists |
 | [phase-9-offline-downloads.md](phase-9-offline-downloads.md) | Download songs to the device and play them offline |
+| [phase-10-continuous-stream.md](phase-10-continuous-stream.md) | No gap between songs (one continuous stream); app version in Settings |
 
 Phases are sequential; each one ends with a working, testable app.
 
