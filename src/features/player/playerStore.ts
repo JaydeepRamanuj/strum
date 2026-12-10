@@ -7,15 +7,19 @@ import { audioEngine, MEDIA_ERR_DECODE, type EngineEvent } from './audioEngine';
 import { loadVolume, saveVolume, type QueueSnapshot } from './playerPersistence';
 import { initMediaSession, updateMediaSession } from './mediaSession';
 import { moveItem, nextIndex, prevTarget, shuffleAround } from './queueLogic';
+import { keepPreloadOnly, preload, preloadReady, takePreload, warmStream } from './nextTrack';
 import { createPlayTracker } from '@/features/stats/playTracker';
 import { isDownloaded, offlineAudioUrl } from '@/features/offline/downloadsStore';
 
-/** Start prefetching the next song this many seconds before the current one ends. */
-const PRELOAD_BEFORE_END_SEC = 10;
+/** The next song is preloaded from the middle of the current one, or this long before its end. */
+const PRELOAD_BEFORE_END_SEC = 60;
+/** Playing but silent for this long (a hung load or stalled stream) counts as a network error. */
+export const STALL_TIMEOUT_MS = 12_000;
 /**
  * Waits before each retry of a song that failed to load. A song that already played is fine,
  * so its failures are network trouble (e.g. Wi-Fi dropping when the phone locks) and it gets
- * more patience (~1 min) than a song that never started (which may be a broken file).
+ * more patience (~1 min). So does a song reached because the previous one ended: the phone is
+ * likely locked. A song the user picked that never started may be a broken file and gets less.
  */
 export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000, 30000];
 const RETRIES_IF_NEVER_STARTED = 2;
@@ -74,27 +78,54 @@ const set = (partial: Partial<PlayerState>) => usePlayerStore.setState(partial);
 const currentSong = (s: PlayerState = get()): Song | null => s.queue[s.index] ?? null;
 
 let consecutiveFailures = 0;
-let prefetchedId: string | null = null;
-/** Object URL of the downloaded copy that is loaded now; revoked when another song loads. */
+/** Object URL that is loaded now (preloaded or downloaded); revoked when another song loads. */
 let objectUrl: string | null = null;
+/** Song that `objectUrl` holds, while it can still be used to reload that song. */
+let objectUrlSongId: string | null = null;
 /** Bumped on every load, so a slow read of a downloaded copy can't load over a newer song. */
 let loadToken = 0;
 
 // ---- recovery after a load or network error ------------------------------------------
 /** The loaded song has started playing at least once since it was chosen. */
 let startedCurrent = false;
+/** The current song was reached automatically, not picked: retry it for longer. */
+let patient = false;
 /** Retries used for the current song since it last played. */
 let retryAttempt = 0;
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
-let onlineListener: (() => void) | null = null;
 /** The element gave up after an error; play() must reload the song instead of resuming. */
 let needsReload = false;
+/** The current song is waiting for the connection to come back. */
+let waitingForConnection = false;
+/** The queue played to its end with repeat off; play() starts it again. */
+let queueEnded = false;
+
+// The watchdog runs while the player should be making sound but isn't.
+let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
+let silentSince: number | null = null;
+
+function clearWatchdog(): void {
+  if (watchdogTimer !== null) clearTimeout(watchdogTimer);
+  watchdogTimer = null;
+  silentSince = null;
+}
+
+/** Does nothing if already running, so repeated `stalled` events can't keep putting it off. */
+function armWatchdog(): void {
+  // A retry or the connection is already being waited for; don't count the same stall twice.
+  if (retryTimer !== null || waitingForConnection) return;
+  if (watchdogTimer !== null || !get().isPlaying) return;
+  silentSince = Date.now();
+  watchdogTimer = setTimeout(() => {
+    clearWatchdog();
+    if (get().isPlaying) handleError(0);
+  }, STALL_TIMEOUT_MS);
+}
 
 function cancelRecovery(): void {
   if (retryTimer !== null) clearTimeout(retryTimer);
   retryTimer = null;
-  if (onlineListener) window.removeEventListener('online', onlineListener);
-  onlineListener = null;
+  clearWatchdog();
 }
 
 /** Reloads the current song where it was, playing again if it was playing. */
@@ -108,12 +139,32 @@ function resumeCurrent(): void {
 function waitForConnection(): void {
   cancelRecovery();
   needsReload = true;
+  waitingForConnection = true;
   set({ isBuffering: get().isPlaying });
-  onlineListener = () => {
-    retryAttempt = 0;
-    resumeCurrent();
-  };
-  window.addEventListener('online', onlineListener);
+}
+
+/**
+ * Called when the app is opened again or the connection returns. Timers are throttled or frozen in
+ * the background, so don't wait for them if the player should be playing but is stuck.
+ */
+function recoverIfStuck(): void {
+  if (!get().isPlaying) return;
+  const stalled = silentSince !== null && Date.now() - silentSince >= STALL_TIMEOUT_MS;
+  if (!needsReload && retryTimer === null && !stalled) return;
+  retryAttempt = 0;
+  resumeCurrent();
+}
+
+/** The song can play without a connection. */
+function hasLocalAudio(songId: string): boolean {
+  return isDownloaded(songId) || preloadReady(songId) || objectUrlSongId === songId;
+}
+
+/** The song that plays when the current one ends, if it isn't a replay under repeat one. */
+function upcomingSong(s: PlayerState = get()): Song | null {
+  if (s.repeat === 'one') return null;
+  const n = nextIndex(s.index, s.queue.length, s.repeat);
+  return n === null ? null : s.queue[n];
 }
 
 const OFFLINE_NO_DOWNLOADS =
@@ -137,6 +188,7 @@ function stopWithMessage(message: string): void {
 }
 
 function swapObjectUrl(next: string | null): void {
+  if (next === objectUrl) return;
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = next;
 }
@@ -162,16 +214,21 @@ function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh
   let song = currentSong();
   if (!song) return;
   cancelRecovery();
+  queueEnded = false;
   if (mode !== 'recover') {
     startedCurrent = false;
     retryAttempt = 0;
+    patient = mode === 'auto';
+    waitingForConnection = false;
   }
-  if (!navigator.onLine && !isDownloaded(song.id)) {
+  if (!navigator.onLine && !hasLocalAudio(song.id)) {
     // Offline: only downloaded songs can play, so move to the next one that is.
     const alt = mode === 'recover' ? null : nextDownloadedIndex(get().index);
     if (alt === null) {
       if (mode === 'fresh') {
         if (autoplay) stopWithMessage(OFFLINE_NO_DOWNLOADS);
+        // A restored queue: nothing is loaded, so play() has to load it at the saved position.
+        else needsReload = true;
         return;
       }
       set({ positionSec: startAt, durationSec: song.durationSec, isPlaying: autoplay });
@@ -185,6 +242,7 @@ function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh
     retryAttempt = 0;
   }
   needsReload = false;
+  waitingForConnection = false;
   // Reloading the same song keeps what has been listened to so far.
   if (mode !== 'recover') playTracker.reset();
   set({
@@ -194,12 +252,26 @@ function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh
     needsTap: false,
     isPlaying: autoplay,
   });
+  armWatchdog();
   const token = ++loadToken;
+  const songId = song.id;
   const start = (url: string, ownUrl: string | null) => {
     audioEngine.load(url, startAt);
     swapObjectUrl(ownUrl);
-    if (autoplay) audioEngine.play();
+    objectUrlSongId = ownUrl ? songId : null;
+    if (autoplay) {
+      // Time the new source from here, not from when a downloaded copy started being read.
+      clearWatchdog();
+      armWatchdog();
+      audioEngine.play();
+    }
   };
+  // Already in memory (preloaded, or the copy this song was playing from): no waiting.
+  const ready = objectUrlSongId === songId ? objectUrl : takePreload(songId);
+  if (ready) {
+    start(ready, ready);
+    return;
+  }
   if (!isDownloaded(song.id)) {
     start(streamUrl(song.cloudinaryPublicId), null);
     return;
@@ -227,19 +299,25 @@ function nextFor(manual: boolean): number | null {
   return nextIndex(s.index, s.queue.length, repeat);
 }
 
-function maybePrefetch(remainingSec: number): void {
-  if (!Number.isFinite(remainingSec) || remainingSec > PRELOAD_BEFORE_END_SEC) return;
-  const s = get();
-  if (s.repeat === 'one') return;
-  const upNext = s.queue[s.index + 1] ?? (s.repeat === 'all' ? s.queue[0] : undefined);
-  if (!upNext || upNext.id === prefetchedId || isDownloaded(upNext.id)) return;
-  prefetchedId = upNext.id;
-  audioEngine.prefetch(streamUrl(upNext.cloudinaryPublicId));
+function maybePreload(positionSec: number, durationSec: number): void {
+  if (!startedCurrent || !get().isPlaying || !(durationSec > 0)) return;
+  if (positionSec < Math.min(durationSec / 2, durationSec - PRELOAD_BEFORE_END_SEC)) return;
+  const upNext = upcomingSong();
+  if (upNext) preload(upNext);
+}
+
+/** Lets Cloudinary make the next song's transcode while the current song plays. */
+function warmUpNext(): void {
+  const upNext = upcomingSong();
+  if (!upNext || upNext.id === currentSong()?.id) return;
+  if (!navigator.onLine || isDownloaded(upNext.id)) return;
+  warmStream(upNext.cloudinaryPublicId);
 }
 
 function handleEnded(): void {
   const s = get();
   if (s.repeat === 'one') {
+    cancelRecovery();
     playTracker.reset();
     audioEngine.seek(0);
     set({ positionSec: 0 });
@@ -248,7 +326,9 @@ function handleEnded(): void {
   }
   const n = nextIndex(s.index, s.queue.length, s.repeat);
   if (n === null) {
-    set({ isPlaying: false, positionSec: s.durationSec });
+    cancelRecovery();
+    queueEnded = true;
+    set({ isPlaying: false, isBuffering: false, positionSec: s.durationSec });
     return;
   }
   goTo(n, 'auto');
@@ -262,7 +342,9 @@ function handleError(code: number): void {
   const song = currentSong();
   if (!song) return;
   cancelRecovery();
-  const offline = !navigator.onLine && !isDownloaded(song.id);
+  // A copy in memory that never started may be bad: stream the song on the next try.
+  if (!startedCurrent && objectUrlSongId === song.id) objectUrlSongId = null;
+  const offline = !navigator.onLine && !hasLocalAudio(song.id);
 
   if (offline) {
     // Between songs with downloads available: play one of those (see failCurrent).
@@ -278,7 +360,7 @@ function handleError(code: number): void {
   const maxRetries =
     code === MEDIA_ERR_DECODE
       ? 0
-      : startedCurrent
+      : startedCurrent || patient
         ? RETRY_DELAYS_MS.length
         : RETRIES_IF_NEVER_STARTED;
   if (retryAttempt < maxRetries) {
@@ -286,10 +368,8 @@ function handleError(code: number): void {
     retryAttempt++;
     needsReload = true;
     if (get().isPlaying) set({ isBuffering: true });
+    // Coming back online or to the app retries at once (see recoverIfStuck).
     retryTimer = setTimeout(resumeCurrent, delay);
-    // Coming back online is the best moment to try; don't wait out the timer.
-    onlineListener = resumeCurrent;
-    window.addEventListener('online', onlineListener);
     return;
   }
 
@@ -330,13 +410,16 @@ function failCurrent(): void {
     set({ isPlaying: false, isBuffering: false });
     return;
   }
-  goTo(n);
+  // Still not picked by the user, so the next one gets the same patience.
+  goTo(n, patient ? 'auto' : 'fresh');
 }
 
 function handleEngineEvent(e: EngineEvent): void {
   switch (e.type) {
     case 'time':
-      maybePrefetch(e.durationSec - e.positionSec);
+      // The position moving means sound is coming out, whatever was reported before.
+      if (e.positionSec > get().positionSec + 0.05) clearWatchdog();
+      maybePreload(e.positionSec, e.durationSec);
       set({
         positionSec: e.positionSec,
         durationSec: e.durationSec > 0 ? e.durationSec : get().durationSec,
@@ -346,24 +429,35 @@ function handleEngineEvent(e: EngineEvent): void {
         if (song) onPlayCounted?.(song);
       }
       break;
-    case 'playing':
+    case 'playing': {
+      const isNewSong = !startedCurrent;
       consecutiveFailures = 0;
       startedCurrent = true;
       retryAttempt = 0;
       needsReload = false;
+      waitingForConnection = false;
       cancelRecovery();
       set({ isPlaying: true, isBuffering: false, needsTap: false });
+      if (isNewSong) warmUpNext();
       break;
+    }
     case 'paused':
+      clearWatchdog();
       set({ isPlaying: false });
       break;
     case 'waiting':
       set({ isBuffering: true });
+      armWatchdog();
+      break;
+    case 'stalled':
+      // Also fires while buffered audio is still playing; a moving position disarms again.
+      armWatchdog();
       break;
     case 'canplay':
       set({ isBuffering: false });
       break;
     case 'blocked':
+      clearWatchdog();
       set({ isPlaying: false, isBuffering: false, needsTap: true });
       break;
     case 'ended':
@@ -412,7 +506,19 @@ export const usePlayerStore = create<PlayerState>(() => ({
   play: () => {
     const cur = currentSong();
     if (!cur) return;
-    if (!navigator.onLine && !isDownloaded(cur.id)) {
+    const s = get();
+    if (queueEnded && s.repeat !== 'one') {
+      // Start over, or carry on if songs were added since the queue ended.
+      goTo(nextIndex(s.index, s.queue.length, s.repeat) ?? 0);
+      return;
+    }
+    if (!navigator.onLine && !hasLocalAudio(cur.id)) {
+      if (waitingForConnection || (needsReload && startedCurrent)) {
+        // Part-way through: keep the position and carry on when the connection is back.
+        set({ isPlaying: true, needsTap: false });
+        waitForConnection();
+        return;
+      }
       // Nothing playable is loaded: jump to a downloaded song, or explain why not.
       loadCurrent(0, true);
       return;
@@ -425,6 +531,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
       return;
     }
     set({ isPlaying: true, needsTap: false });
+    armWatchdog();
     audioEngine.play();
   },
 
@@ -443,6 +550,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   next: () => {
     const n = nextFor(true);
     if (n === null) {
+      cancelRecovery();
       audioEngine.pause();
       set({ isPlaying: false });
       return;
@@ -460,6 +568,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   seek: (sec) => {
     const d = get().durationSec;
     const target = Math.min(Math.max(0, sec), d > 0 ? d : Number.POSITIVE_INFINITY);
+    queueEnded = false;
     audioEngine.seek(target);
     set({ positionSec: target });
   },
@@ -574,6 +683,17 @@ export const usePlayerStore = create<PlayerState>(() => ({
 
 audioEngine.subscribe(handleEngineEvent);
 audioEngine.setVolume(usePlayerStore.getState().volume);
+
+window.addEventListener('online', recoverIfStuck);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') recoverIfStuck();
+});
+
+// A preloaded song that is no longer next (queue, order or repeat changed) is thrown away.
+usePlayerStore.subscribe((s, prev) => {
+  if (s.queue === prev.queue && s.index === prev.index && s.repeat === prev.repeat) return;
+  keepPreloadOnly([s.queue[s.index]?.id, upcomingSong(s)?.id]);
+});
 
 initMediaSession({
   play: () => get().play(),

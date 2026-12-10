@@ -8,7 +8,7 @@ export type EngineEvent =
   /** `code` is the MediaError code (see MEDIA_ERR_*), or 0 when the browser gave none. */
   | { type: 'error'; code: number }
   | {
-      type: 'playing' | 'paused' | 'waiting' | 'canplay' | 'ended' | 'blocked';
+      type: 'playing' | 'paused' | 'waiting' | 'stalled' | 'canplay' | 'ended' | 'blocked';
     };
 
 /** MediaError code for a broken file (the MediaError global is missing in jsdom). */
@@ -21,7 +21,6 @@ const TIME_EVENT_INTERVAL_MS = 250;
 
 class AudioEngine {
   private audio: HTMLAudioElement | null = null;
-  private prefetchEl: HTMLAudioElement | null = null;
   private listeners = new Set<Listener>();
   private pendingStart = 0;
   /**
@@ -76,21 +75,6 @@ class AudioEngine {
     this.el().muted = muted;
   }
 
-  /**
-   * Warms the browser cache for the next song so the switch is near-gapless.
-   * Uses a separate element; playback still goes through the main element.
-   */
-  prefetch(url: string): void {
-    if (!this.prefetchEl) {
-      this.prefetchEl = new Audio();
-      this.prefetchEl.preload = 'auto';
-    }
-    if (this.prefetchEl.src !== url) {
-      this.prefetchEl.src = url;
-      this.prefetchEl.load();
-    }
-  }
-
   private emit(event: EngineEvent): void {
     for (const listener of this.listeners) listener(event);
   }
@@ -129,10 +113,12 @@ class AudioEngine {
 
     audio.addEventListener('playing', () => this.emit({ type: 'playing' }));
     audio.addEventListener('waiting', () => this.emit({ type: 'waiting' }));
+    audio.addEventListener('stalled', () => this.emit({ type: 'stalled' }));
     audio.addEventListener('canplay', () => this.emit({ type: 'canplay' }));
     audio.addEventListener('pause', () => {
-      // Reaching the end also fires pause; the "ended" event covers that case.
-      if (!audio.ended) this.emit({ type: 'paused' });
+      // Reaching the end also fires pause; the "ended" event covers that case. A pause caused by
+      // swapping the source can arrive after play() was already called again: ignore that too.
+      if (!audio.ended && audio.paused) this.emit({ type: 'paused' });
     });
     audio.addEventListener('ended', () => this.emit({ type: 'ended' }));
 

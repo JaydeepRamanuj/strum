@@ -45,6 +45,7 @@ appId:             ...
    | Allowed formats | `mp3,m4a,aac,ogg,opus,flac,wav,jpg,jpeg,png,webp` |
    | Max file size | `52428800` (50 MB) — free plan hard limit is 100 MB for video |
    | Return delete token | **on** (lets the app undo an upload within 10 min if the Firestore write fails) |
+   | Eager transformations | `br_128k,f_mp3` (format `mp3`), with **Eager async** on — creates the streaming copy at upload, so the first play doesn't wait for it |
 4. Save.
 
 **Send me:**

@@ -19,17 +19,27 @@ UI components ──actions──► playerStore (Zustand) ──commands──�
 
 ### 3.1 Audio engine
 `src/features/player/audioEngine.ts`
-- Single `new Audio()`, `preload = 'auto'`, `crossOrigin = 'anonymous'`.
+- Single `new Audio()`, `preload = 'auto'`, `crossOrigin = 'anonymous'`. It is the only audio element.
 - `load(url)`, `play()`, `pause()`, `seek(sec)`, `setVolume(v)`.
-- Emits events to the store; throttles `timeupdate` to ~4 Hz.
+- Emits events to the store (including `waiting` and `stalled`); throttles `timeupdate` to ~4 Hz.
 - Handles `play()` promise rejection (autoplay policy) → sets `isPlaying=false` and shows "Tap to play".
 - On `error`: the engine reports the `MediaError` code; the **store** recovers (changed after launch, see below).
   - Retries reload the song **at the same position** and keep playing (a bare `audio.load()` would pause and rewind silently).
   - A song that already played gets retries with growing waits (1 s … 30 s, ~1 min total), and an immediate retry when the `online` event fires. If all fail it **stops** with "Lost the connection. Press play to try again." (play reloads it where it was), instead of skipping a song that works.
-  - A song that never started gets 2 retries, then is skipped with a toast. A decode error (broken file) is skipped right away.
+  - A song **the user picked** that never started gets 2 retries, then is skipped with a toast. A song reached because the previous one ended gets the long budget (as does the one after it, if it is skipped), because the phone is probably locked. A decode error (broken file) is skipped right away.
   - Offline with a streamed song (mid-song or when the next song starts): wait for the connection, then carry on where it was. Explicit plays while offline keep the phase 9 behaviour.
   - Why: playback stopped for good on phones with a locked screen when the network blipped (Wi-Fi sleep / handover).
-- **Preload next track:** a second hidden `Audio` element pre-fetches the next song's first bytes ~10 s before the current one ends for near-gapless transitions.
+- **Stall watchdog:** if the player should be playing but has been silent for 12 s (`waiting`, `stalled`, or a load that never reports `playing`), it is treated as a network error and goes through the recovery above, at the same position. `playing`, a moving position, pause and a new load disarm it.
+- **Coming back:** when the app becomes visible or the `online` event fires and the player should be playing but is stuck (waiting for the connection, a retry pending, or stalled), it reloads at once. Background timers are throttled or frozen on phones, so this can't be left to them.
+- **Play while offline** part-way through a song keeps the position and waits for the connection.
+
+#### Gapless-enough song changes (`nextTrack.ts`)
+Playback used to stop after a few songs on locked phones: at the end of a song the app fetched the next one from the network, and the silent gap let the OS suspend it. Three things close the gap:
+1. **Warm the transcode:** when a song starts, a 2-byte CORS `Range` request for the next song's `streamUrl` makes Cloudinary create the 128 kbps copy early. Skipped for downloaded songs and while offline.
+2. **Preload:** from the middle of a song (or 60 s before its end, whichever comes first) the whole next song is fetched into memory. Downloaded songs are read from the device into the same slot. At song end it plays from an object URL, with no network.
+3. **One slot:** it is thrown away when the queue, order or repeat setting makes a different song next. A failed preload is retried after 15 s; if it isn't ready when needed, the song streams as before.
+
+Skipping songs wastes the preload's bandwidth (about 1 MB a minute of audio at 128 kbps, more with `original` quality).
 
 ### 3.2 Player store
 `src/features/player/playerStore.ts`
@@ -57,7 +67,7 @@ actions:
 Rules:
 - `prev()` restarts the current song if position > 3 s, else goes to previous.
 - Shuffle: Fisher–Yates on the remaining songs, current song stays first; turning off restores original order at the current song.
-- Repeat one: replay on `ended`. Repeat all: wrap to 0. Off: stop at end of queue.
+- Repeat one: replay on `ended`. Repeat all: wrap to 0. Off: stop at end of queue; pressing play then starts again from the first song (changed after launch: it used to replay the last one). If songs were added after the end, play carries on with those.
 
 ### 3.3 Resume where you left off
 - Debounced (every 10 s and on `pagehide`) save of `{songIds, index, positionSec}` to `localStorage` and to `users/{uid}.lastQueue` (so it resumes across devices).
@@ -83,7 +93,7 @@ Rules:
 - Wire library row actions from Phase 2: Play, Play next, Add to queue. Double-click / tap a row = play library from that song.
 
 ### 3.7 Streaming URL
-Use `streamUrl(publicId)` (128 kbps MP3 transcode, cached by Cloudinary after first request) unless decision #5 chose original. First play of a song may take slightly longer while Cloudinary transcodes.
+Use `streamUrl(publicId)` (128 kbps MP3 transcode, cached by Cloudinary after first request) unless decision #5 chose original. First play of a song may take slightly longer while Cloudinary transcodes. To make that rare, the upload preset should create it at upload time (eager transformation, see [00-what-you-need-to-provide.md](00-what-you-need-to-provide.md)); the player also warms the next song's copy.
 
 ---
 
