@@ -3,6 +3,7 @@ import { useAuth } from '@/features/auth/useAuth';
 import { FriendsSection } from '@/features/invites/FriendsSection';
 import { InvitesSection } from '@/features/invites/InvitesSection';
 import { useIsAdmin } from '@/features/invites/useIsAdmin';
+import { AboutSection } from './AboutSection';
 import { AccountSection } from './AccountSection';
 import { DuplicateIndexSection } from './DuplicateIndexSection';
 import { DeletedFilesSection } from './DeletedFilesSection';
@@ -25,6 +26,7 @@ export function SettingsPage() {
           </>
         )}
         <DeletedFilesSection />
+        <AboutSection />
       </div>
     </>
   );

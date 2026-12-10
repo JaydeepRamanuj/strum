@@ -1,5 +1,10 @@
 /// <reference types="vite/client" />
 
+/** Short git commit of the build ("+local" if built with uncommitted changes), or "dev". */
+declare const __APP_VERSION__: string;
+/** ISO time the app was built. */
+declare const __BUILD_TIME__: string;
+
 interface ImportMetaEnv {
   readonly VITE_FIREBASE_API_KEY?: string;
   readonly VITE_FIREBASE_AUTH_DOMAIN?: string;
