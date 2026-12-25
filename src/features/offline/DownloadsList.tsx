@@ -5,6 +5,7 @@ import { ConfirmModal } from '@/components/ConfirmModal';
 import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/features/auth/useAuth';
 import { isOwnSong } from '@/features/discover/publicSongs';
+import { SongList } from '@/features/library/SongList';
 import { SongRow } from '@/features/library/SongRow';
 import { useSongActions } from '@/features/library/useSongActions';
 import { usePlayerStore } from '@/features/player/playerStore';
@@ -30,7 +31,7 @@ export function DownloadsList() {
   return (
     <>
       {activeCount > 0 && (
-        <p role="status" className="mx-4 mb-3 flex items-center gap-2 text-sm text-muted md:mx-8">
+        <p role="status" className="flex items-center gap-2 px-4 pb-3 text-muted md:px-6">
           <Download className="size-4 animate-pulse text-accent" aria-hidden />
           Downloading {activeCount} {activeCount === 1 ? 'song' : 'songs'}…
         </p>
@@ -47,27 +48,32 @@ export function DownloadsList() {
           }
         />
       ) : (
-        <div className="px-4 pb-4 md:px-8">
-          <p className="mb-3 text-sm text-muted">
-            {songs.length} {songs.length === 1 ? 'song' : 'songs'} · {formatBytes(bytes)} on this
-            device. They play without a connection.
-          </p>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Button onClick={() => playDownloads({ shuffle: false })}>
-              <Play className="size-4" aria-hidden />
-              Play all
-            </Button>
-            <Button variant="secondary" onClick={() => playDownloads({ shuffle: true })}>
-              <Shuffle className="size-4" aria-hidden />
-              Shuffle
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirmClear(true)}>
-              <Trash2 className="size-4" aria-hidden />
-              Remove all
-            </Button>
+        <div className="pb-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3.5 md:px-6">
+            <p className="text-muted">
+              {songs.length} {songs.length === 1 ? 'song' : 'songs'}, {formatBytes(bytes)} on this
+              device. They play without a connection.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => playDownloads({ shuffle: false })}>
+                <Play className="fill-current" aria-hidden />
+                Play all
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => playDownloads({ shuffle: true })}
+              >
+                <Shuffle aria-hidden />
+                Shuffle
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmClear(true)}>
+                <Trash2 aria-hidden />
+                Remove all
+              </Button>
+            </div>
           </div>
-
-          <ul className="space-y-0.5">
+          <SongList>
             {songs.map((song, i) => {
               const mine = isOwnSong(song, uid);
               return (
@@ -83,11 +89,13 @@ export function DownloadsList() {
                   onPlayNext={() => usePlayerStore.getState().playNext(song)}
                   onAddToQueue={() => usePlayerStore.getState().addToQueue(song)}
                   onAddToPlaylist={() => actions.addToPlaylist([song.id])}
-                  byline={song.owner && !mine ? `Shared by ${song.owner.name}` : undefined}
+                  byline={
+                    song.owner && !mine ? { verb: 'Shared by', name: song.owner.name } : undefined
+                  }
                 />
               );
             })}
-          </ul>
+          </SongList>
         </div>
       )}
 

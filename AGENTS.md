@@ -49,7 +49,11 @@ Read this file fully before doing anything in this repository.
 - Components: function components, named exports, one component per file, PascalCase filenames. Hooks: `useX.ts`.
 - Firestore access goes through small API modules (`playlistApi.ts`, etc.), never inline in components.
 - The `<audio>` element lives in `src/features/player/audioEngine.ts`, outside React. Don't create other `Audio` instances for playback.
-- Tailwind for styling; no CSS-in-JS. Mobile-first; test at 375px width.
+- Tailwind for styling; no CSS-in-JS. Mobile-first; test at 375px width, and check that nothing scrolls sideways at 320px.
+- Colours come only from the tokens in `src/index.css` (`bg`, `surface`, `border`, `fg`, `muted`, `accent`, `accent-fg`, `tint`, `hover`, `selected`, `danger`), never raw Tailwind colours, so every palette works, light ones too. Palettes are in `src/features/theme/palettes.ts`. The design rules are in `docs/phase-14-studio-redesign.md`.
+- Lists of songs use `SongList` with `SongRow` (`src/features/library/`). Menus, selects and dialogs use `Menu`, `Select` and `Modal` (`src/components/`), which become sheets on phones.
+- Size things inside a page by the page area, not the window: `@min-[41rem]/main:` rather than `md:`. The sidebar and queue take their share of the window.
+- To look at pages without an account, run the preview in `docs/design/preview/`.
 - User-facing errors go through the toast system with friendly messages.
 - Tests: Vitest for logic (stores, helpers, tree building, search ranking) and components (with the fake auth context in `src/test/fakeAuth.tsx`). Firestore rules are verified manually by the owner.
 

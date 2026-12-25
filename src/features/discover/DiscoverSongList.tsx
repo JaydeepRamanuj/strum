@@ -1,6 +1,7 @@
 import { useAuth } from '@/features/auth/useAuth';
 import { useIsAdmin } from '@/features/invites/useIsAdmin';
-import { SongRow } from '@/features/library/SongRow';
+import { SongList } from '@/features/library/SongList';
+import { SongRow, type Byline } from '@/features/library/SongRow';
 import { useSongActions } from '@/features/library/useSongActions';
 import { useSongVisibility } from '@/features/library/useSongVisibility';
 import { usePlayerStore } from '@/features/player/playerStore';
@@ -14,8 +15,10 @@ interface DiscoverSongListProps {
   ranked?: boolean;
   /** Text at the end of each row instead of the song's length, e.g. "12 plays". */
   trailing?: (song: PublicSong) => string;
-  /** Replaces "Shared by …" when it returns text, e.g. "Added by you". */
-  byline?: (song: PublicSong) => string | undefined;
+  /** Bar next to `trailing`, 0–1. */
+  share?: (song: PublicSong) => number;
+  /** Replaces "Shared by …", e.g. for a song a friend added to a playlist. */
+  byline?: (song: PublicSong) => Byline | undefined;
   /** Adds "Remove from playlist" to the rows it returns a function for. */
   onRemove?: (song: PublicSong) => (() => void) | undefined;
 }
@@ -30,6 +33,7 @@ export function DiscoverSongList({
   source,
   ranked,
   trailing,
+  share,
   byline,
   onRemove,
 }: DiscoverSongListProps) {
@@ -43,7 +47,12 @@ export function DiscoverSongList({
 
   return (
     <>
-      <ul className="space-y-0.5 pb-4">
+      <SongList
+        by={byline ? 'From' : 'Shared by'}
+        trailing={trailing ? 'Plays' : 'Length'}
+        bars={!!share}
+        lead={ranked}
+      >
         {songs.map((song, i) => {
           const mine = song.owner.uid === uid;
           return (
@@ -52,6 +61,7 @@ export function DiscoverSongList({
               song={song}
               rank={ranked ? i + 1 : undefined}
               trailing={trailing?.(song)}
+              share={share?.(song)}
               selectMode={false}
               selected={false}
               isCurrent={song.id === currentId}
@@ -64,11 +74,11 @@ export function DiscoverSongList({
               onEdit={mine || isAdmin ? actions.editSong : undefined}
               onTogglePublic={mine ? () => void setPublic([song], false) : undefined}
               onRemoveFromPlaylist={onRemove?.(song)}
-              byline={byline?.(song) ?? (mine ? 'Shared by you' : `Shared by ${song.owner.name}`)}
+              byline={byline?.(song) ?? { verb: 'Shared by', name: mine ? 'You' : song.owner.name }}
             />
           );
         })}
-      </ul>
+      </SongList>
       {actions.dialogs}
     </>
   );

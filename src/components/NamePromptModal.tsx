@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Button } from './Button';
+import { inputClass, labelClass } from './fieldStyles';
 import { Modal } from './Modal';
 import { toast } from './toastStore';
 import { friendlyError } from '@/lib/errors';
@@ -15,9 +16,6 @@ interface NamePromptModalProps {
   onSubmit: (name: string) => Promise<void>;
 }
 
-const inputClass =
-  'h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent';
-
 /** Asks for a single name. Parent should remount it (key) for each use so the field resets. */
 export function NamePromptModal({
   open,
@@ -28,6 +26,7 @@ export function NamePromptModal({
   submitLabel,
   onSubmit,
 }: NamePromptModalProps) {
+  const formId = useId();
   const [name, setName] = useState(initialValue);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,12 +47,25 @@ export function NamePromptModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={title}>
-      <form onSubmit={submit} className="space-y-3">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={busy || !name.trim()}>
+            {submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="space-y-3">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-muted">{label}</span>
+          <span className={labelClass}>{label}</span>
           <input
-            autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={150}
@@ -65,14 +77,6 @@ export function NamePromptModal({
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy || !name.trim()}>
-            {submitLabel}
-          </Button>
-        </div>
       </form>
     </Modal>
   );

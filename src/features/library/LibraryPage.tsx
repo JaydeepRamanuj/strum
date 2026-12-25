@@ -5,7 +5,7 @@ import {
   Library,
   ListPlus,
   Lock,
-  Search,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -13,11 +13,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { SearchField } from '@/components/SearchField';
+import { Segmented } from '@/components/Segmented';
 import { Select } from '@/components/Select';
 import { PageHeader } from '@/components/PageHeader';
 import { Spinner } from '@/components/Spinner';
 import { PinnedLibrarySection } from '@/features/discover/PinnedLibrarySection';
 import { FolderContents } from '@/features/folders/FolderContents';
+import { NewItemMenu } from '@/features/folders/NewItemMenu';
 import { DownloadsList } from '@/features/offline/DownloadsList';
 import { useDownloadsStore } from '@/features/offline/downloadsStore';
 import { LIBRARY_SOURCE, usePlayerStore } from '@/features/player/playerStore';
@@ -25,20 +28,18 @@ import { UploadBadge } from '@/features/upload/UploadBadge';
 import { useSongActions } from './useSongActions';
 import { useDeleteSongs } from './useDeleteSongs';
 import { useSongVisibility } from './useSongVisibility';
+import { SongList } from './SongList';
 import { SongRow } from './SongRow';
 import { filterSongs, SONG_SORT_LABELS, sortSongs, type SongSort } from './sortSongs';
 import { useSongs } from './useSongs';
 
-const inputClass =
-  'h-10 rounded-full border border-border bg-surface-2 text-sm outline-none focus:border-accent';
-
 type LibraryView = 'songs' | 'playlists' | 'downloads';
 
-const VIEW_LABELS: Record<LibraryView, string> = {
-  songs: 'Songs',
-  playlists: 'Playlists',
-  downloads: 'Downloads',
-};
+const VIEWS: { id: LibraryView; label: string }[] = [
+  { id: 'songs', label: 'Songs' },
+  { id: 'playlists', label: 'Playlists' },
+  { id: 'downloads', label: 'Downloads' },
+];
 
 const isView = (v: string | null): v is LibraryView => v === 'playlists' || v === 'downloads';
 
@@ -113,9 +114,9 @@ export function LibraryPage() {
               : 'Saved on this device'
         }
         actions={
-          <div className="flex shrink-0 gap-2">
+          <>
             <Button variant="secondary" onClick={() => navigate('/upload')}>
-              <Upload className="size-4" aria-hidden />
+              <Upload aria-hidden />
               Upload
               <UploadBadge />
             </Button>
@@ -124,34 +125,17 @@ export function LibraryPage() {
                 variant="secondary"
                 onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
               >
-                {selectMode ? <X className="size-4" /> : <CheckSquare className="size-4" />}
+                {selectMode ? <X aria-hidden /> : <CheckSquare aria-hidden />}
                 {selectMode ? 'Cancel' : 'Select'}
               </Button>
             )}
-          </div>
+            {view === 'playlists' && <NewItemMenu folderId={null} />}
+          </>
         }
       />
 
-      <div className="px-4 pb-3 md:px-8">
-        <div
-          role="group"
-          aria-label="Library view"
-          className="inline-flex rounded-full bg-surface-2 p-1"
-        >
-          {(Object.keys(VIEW_LABELS) as LibraryView[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={view === key}
-              onClick={() => switchView(key)}
-              className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 ${
-                view === key ? 'bg-surface text-fg shadow' : 'text-muted hover:text-fg'
-              }`}
-            >
-              {VIEW_LABELS[key]}
-            </button>
-          ))}
-        </div>
+      <div className="px-4 pb-3.5 md:px-6">
+        <Segmented label="Library view" value={view} onChange={switchView} options={VIEWS} />
       </div>
 
       {view === 'playlists' && (
@@ -187,24 +171,16 @@ export function LibraryPage() {
       )}
 
       {view === 'songs' && !loading && !error && songs.length > 0 && (
-        <div className="px-4 md:px-8">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <label className="relative min-w-0 flex-1 sm:max-w-xs">
-              <span className="sr-only">Filter songs</span>
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-                aria-hidden
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter songs"
-                className={`${inputClass} w-full pr-4 pl-9`}
-              />
-            </label>
+        <div className="pb-7">
+          <div className="flex flex-wrap items-center gap-2 px-4 pb-3 md:px-6">
+            <SearchField
+              label="Filter songs"
+              value={query}
+              onChange={setQuery}
+              placeholder="Filter songs"
+              className="flex-[1_1_10rem] md:max-w-80"
+            />
             <Select
-              pill
               label="Sort by"
               value={sort}
               onChange={setSort}
@@ -216,63 +192,64 @@ export function LibraryPage() {
           </div>
 
           {selectMode && (
-            <div className="sticky top-0 z-10 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm">
-              <span>{selected.size} selected</span>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => setSelected(new Set(visible.map((s) => s.id)))}
-                >
-                  Select all
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => actions.addToPlaylist([...selected])}
-                  disabled={selected.size === 0 || busy}
-                >
-                  <ListPlus className="size-4" aria-hidden />
-                  Add to playlist
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    void useDownloadsStore
-                      .getState()
-                      .download(songs.filter((s) => selected.has(s.id)));
-                    exitSelectMode();
-                  }}
-                  disabled={selected.size === 0 || busy}
-                >
-                  <Download className="size-4" aria-hidden />
-                  Download
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={shareSelected}
-                  disabled={selected.size === 0 || busy}
-                >
-                  {bulkToPublic ? (
-                    <Globe className="size-4" aria-hidden />
-                  ) : (
-                    <Lock className="size-4" aria-hidden />
-                  )}
-                  {bulkToPublic ? 'Make public' : 'Make private'}
-                </Button>
-                <Button
-                  variant="danger"
-                  onClick={deleteSelected}
-                  disabled={selected.size === 0 || busy}
-                >
-                  Delete
-                </Button>
-              </div>
+            <div className="sticky top-0 z-10 -mb-px flex flex-wrap items-center gap-2 border-y border-border bg-surface px-4 py-2.5 md:px-6">
+              <span className="tabular-nums">{selected.size} selected</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mr-auto"
+                onClick={() => setSelected(new Set(visible.map((s) => s.id)))}
+              >
+                Select all
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => actions.addToPlaylist([...selected])}
+                disabled={selected.size === 0 || busy}
+              >
+                <ListPlus aria-hidden />
+                Add to playlist
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  void useDownloadsStore
+                    .getState()
+                    .download(songs.filter((s) => selected.has(s.id)));
+                  exitSelectMode();
+                }}
+                disabled={selected.size === 0 || busy}
+              >
+                <Download aria-hidden />
+                Download
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={shareSelected}
+                disabled={selected.size === 0 || busy}
+              >
+                {bulkToPublic || selected.size === 0 ? <Globe aria-hidden /> : <Lock aria-hidden />}
+                {bulkToPublic || selected.size === 0 ? 'Make public' : 'Make private'}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={deleteSelected}
+                disabled={selected.size === 0 || busy}
+              >
+                <Trash2 aria-hidden />
+                Delete
+              </Button>
             </div>
           )}
 
           {visible.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted">No songs match “{query}”.</p>
+            <p className="px-4 py-7 text-center text-muted">No songs match “{query}”.</p>
           ) : (
-            <ul className="space-y-0.5 pb-4">
+            <SongList lead={selectMode}>
               {visible.map((song, i) => (
                 <SongRow
                   key={song.id}
@@ -291,7 +268,7 @@ export function LibraryPage() {
                   onAddToPlaylist={() => actions.addToPlaylist([song.id])}
                 />
               ))}
-            </ul>
+            </SongList>
           )}
         </div>
       )}
@@ -304,7 +281,7 @@ export function LibraryPage() {
 function UploadCta({ onUpload }: { onUpload: () => void }) {
   return (
     <Button onClick={onUpload}>
-      <Upload className="size-4" aria-hidden />
+      <Upload aria-hidden />
       Upload your first song
     </Button>
   );

@@ -184,17 +184,24 @@ describe('a listener', () => {
   it('sees the details, what is playing and next, and who is there', () => {
     theirs();
     renderPage();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Late Night Lo-fiLive');
-    expect(screen.getByText('By Rahul · Lo-fi')).toBeInTheDocument();
-    expect(screen.getByText('Usually Fri–Sun, 10 pm–1 am')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Late Night Lo-fi');
+    expect(
+      screen.getByText('Live, hosted by Rahul. Lo-fi. Usually Fri–Sun, 10 pm–1 am.'),
+    ).toBeInTheDocument();
     const now = within(screen.getByRole('region', { name: 'Now playing' }));
     expect(now.getByText('Song a')).toBeInTheDocument();
-    const next = within(screen.getByRole('region', { name: 'Up next' }));
-    expect(next.getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+    const schedule = within(screen.getByRole('region', { name: 'Schedule' }));
+    expect(schedule.getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      expect.stringContaining('Song a'),
       expect.stringContaining('Song b'),
       expect.stringContaining('Song c'),
+      expect.stringContaining('Room closes unless Rahul adds more'),
     ]);
-    expect(screen.getByText('You, Meera')).toBeInTheDocument();
+    const here = within(screen.getByRole('region', { name: 'Listening' }));
+    expect(here.getAllByRole('img').map((p) => p.getAttribute('aria-label'))).toEqual([
+      'You',
+      'Meera',
+    ]);
   });
 
   it('can join and leave, but has nothing to change the music with', () => {
@@ -241,8 +248,9 @@ describe('a listener', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Join room' }));
     expect(button('Request a song')).toBeDisabled();
-    const list = within(screen.getByRole('region', { name: 'Your requests' }));
-    expect(list.getAllByRole('listitem')).toHaveLength(3);
+    const list = within(screen.getByRole('region', { name: 'Schedule' }));
+    expect(list.getAllByText('Waiting')).toHaveLength(3);
+    expect(list.queryByText('Song s')).toBeNull();
     expect(button(/Accept/)).toBeNull();
     fireEvent.click(list.getByRole('button', { name: 'Take back Song q' }));
     expect(api.removeRequest).toHaveBeenCalledWith('u2', 'u1_1');
@@ -313,7 +321,7 @@ describe("the room's owner", () => {
     renderPage('u1');
     fireEvent.click(screen.getByRole('button', { name: 'Skip this song' }));
     expect(saved().songs.map((s) => s.id)).toEqual(['b', 'c']);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Song b from queue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Song b' }));
     expect(saved().songs.map((s) => s.id)).toEqual(['a', 'c']);
     fireEvent.click(screen.getByRole('button', { name: 'Stop room' }));
     expect(saved()).toMatchObject({ closing: true });

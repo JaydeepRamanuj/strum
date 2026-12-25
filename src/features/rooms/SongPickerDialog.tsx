@@ -1,7 +1,11 @@
-import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/Button';
+import { textLinkClass } from '@/components/fieldStyles';
 import { Modal } from '@/components/Modal';
+import { SearchField } from '@/components/SearchField';
+import { Segmented } from '@/components/Segmented';
+import { SongPickList } from '@/features/library/SongPickList';
 import { toast } from '@/components/toastStore';
 import { usePublicPlaylists } from '@/features/discover/usePublicPlaylists';
 import { usePlayableSongs, usePublicSongs } from '@/features/discover/usePublicSongs';
@@ -148,30 +152,21 @@ export function SongPickerDialog({
         </Button>
       }
     >
-      <div
-        role="tablist"
-        aria-label="Pick from"
-        className="mb-3 inline-flex rounded-full bg-surface-2 p-1"
-      >
-        {TABS.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => {
+      {lists.length > 0 && (
+        <div className="mb-3">
+          <Segmented
+            tabs
+            label="Pick from"
+            value={tab}
+            options={TABS}
+            onChange={(id) => {
               setTab(id);
               setListId(null);
               setQuery('');
             }}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-              tab === id ? 'bg-surface text-fg shadow' : 'text-muted hover:text-fg'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+          />
+        </div>
+      )}
 
       {list && (
         <button
@@ -180,68 +175,64 @@ export function SongPickerDialog({
             setListId(null);
             setQuery('');
           }}
-          className="mb-2 flex max-w-full items-center gap-2 text-sm font-medium"
+          className="mb-2 -ml-1 flex max-w-full items-center gap-1.5 rounded-[7px] py-1.5 pr-2 pl-1 font-medium"
         >
-          <ArrowLeft className="size-4 shrink-0 text-muted" aria-hidden />
+          <ArrowLeft className="size-4.5 shrink-0 text-muted" aria-hidden />
           <span className="sr-only">Back to playlists from</span>
           <span className="truncate">{list.name}</span>
         </button>
       )}
 
       {showSongs && (
-        <input
-          type="search"
-          aria-label="Find songs"
+        <SearchField
+          label="Find songs"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
           placeholder="Find songs"
-          className="mb-3 h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent"
+          className="mb-3 bg-bg!"
         />
       )}
 
-      {!showSongs &&
-        (lists.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted">No playlists yet.</p>
-        ) : (
-          <ul className="max-h-[45dvh] space-y-0.5 overflow-y-auto">
-            {lists.map((p) => {
-              const songs = songsLeftIn(p.songIds);
-              return (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    disabled={songs.length === 0}
-                    onClick={() => openList(p.id, songs)}
-                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2 disabled:opacity-50"
-                  >
-                    <PlaylistCover
-                      coverUrl={p.coverUrl}
-                      songs={resolvePlaylistSongs(p.songIds, playable)}
-                      seed={p.id}
-                      className="size-10"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">{p.name}</span>
-                      <span className="block truncate text-xs text-muted">
-                        {[p.by, songs.length === 0 ? 'No songs to pick' : count(songs.length)]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
+      {!showSongs && (
+        <ul className="-mx-2.5 max-h-[48dvh] overflow-y-auto">
+          {lists.map((p) => {
+            const songs = songsLeftIn(p.songIds);
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  disabled={songs.length === 0}
+                  onClick={() => openList(p.id, songs)}
+                  className="flex min-h-12.5 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left -outline-offset-2 hover:bg-hover disabled:pointer-events-none disabled:opacity-60"
+                >
+                  <PlaylistCover
+                    coverUrl={p.coverUrl}
+                    songs={resolvePlaylistSongs(p.songIds, playable)}
+                    seed={p.id}
+                    className="size-9.5"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{p.name}</span>
+                    <span className="block truncate text-xs text-muted">
+                      {[p.by, songs.length === 0 ? 'No songs to pick' : count(songs.length)]
+                        .filter(Boolean)
+                        .join(', ')}
                     </span>
-                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ))}
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {showSongs && candidates.length === 0 && (
-        <p className="py-8 text-center text-sm text-muted">No songs to pick here.</p>
+        <p className="py-7 text-center text-muted">No songs to pick here.</p>
       )}
       {showSongs && candidates.length > 0 && (
         <>
-          <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-muted">
             <span>
               {full ? `That's the most you can pick (${max}).` : count(candidates.length)}
             </span>
@@ -249,40 +240,19 @@ export function SongPickerDialog({
               <button
                 type="button"
                 onClick={() => (allPicked ? pickNone() : pickAll(candidates))}
-                className="font-medium text-fg underline-offset-4 hover:underline"
+                className={textLinkClass}
               >
                 {allPicked ? 'Clear all' : 'Select all'}
               </button>
             )}
           </div>
-          <ul className="max-h-[45dvh] space-y-0.5 overflow-y-auto">
-            {candidates.map((song) => {
-              const checked = picked.has(song.id);
-              return (
-                <li key={song.id}>
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={checked}
-                    disabled={full && !checked}
-                    onClick={() => toggle(song.id)}
-                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2 disabled:opacity-50"
-                  >
-                    <span
-                      className={`flex size-5 shrink-0 items-center justify-center rounded border ${checked ? 'border-accent bg-accent text-accent-fg' : 'border-muted'}`}
-                      aria-hidden
-                    >
-                      {checked && <Check className="size-3.5" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">{song.title}</span>
-                      <span className="block truncate text-xs text-muted">{song.artist}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <SongPickList
+            songs={candidates}
+            picked={picked}
+            onToggle={toggle}
+            full={full}
+            markPrivate
+          />
         </>
       )}
 

@@ -16,7 +16,7 @@ export function UserAvatar({ name, photoURL }: UserAvatarProps) {
         alt=""
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
-        className="size-8 shrink-0 rounded-full object-cover"
+        className="size-8.5 shrink-0 rounded-[9px] object-cover"
       />
     );
   }
@@ -24,7 +24,7 @@ export function UserAvatar({ name, photoURL }: UserAvatarProps) {
   return (
     <span
       aria-hidden
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-fg"
+      className="grid size-8.5 shrink-0 place-items-center rounded-[9px] bg-fg text-xs font-semibold text-bg"
     >
       {name.charAt(0).toUpperCase()}
     </span>

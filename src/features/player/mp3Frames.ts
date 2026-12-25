@@ -4,6 +4,8 @@
  * must start on a frame, and a seek must find the frame for a position.
  */
 
+import { frameLoudness } from './mp3Loudness';
+
 export interface FrameHeader {
   /** Bytes in the frame, header included. */
   length: number;
@@ -79,6 +81,8 @@ const MAX_RESYNC_BYTES = 64 * 1024;
 export class Mp3Index {
   private starts: number[] = [];
   private ends: number[] = [];
+  /** Relative loudness of each frame, for the waveform. */
+  readonly loudness: number[] = [];
   /** Next byte to look at. */
   private pos = 0;
   private headerSkipped = false;
@@ -161,6 +165,7 @@ export class Mp3Index {
       }
       if (this.frameSec === 0) this.frameSec = header.samples / header.sampleRate;
       this.starts.push(this.pos);
+      this.loudness.push(frameLoudness(b, this.pos));
       this.ends.push(end);
       this.pos = end;
     }

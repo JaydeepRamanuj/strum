@@ -1,5 +1,6 @@
 import { useAuth } from '@/features/auth/useAuth';
 import { isOwnSong } from '@/features/discover/publicSongs';
+import { SongList } from '@/features/library/SongList';
 import { SongRow } from '@/features/library/SongRow';
 import { useSongActions } from '@/features/library/useSongActions';
 import { useSongVisibility } from '@/features/library/useSongVisibility';
@@ -25,7 +26,7 @@ export function PlayedSongList({ songs: items, source, ranked }: PlayedSongListP
 
   return (
     <>
-      <ul className="space-y-0.5">
+      <SongList trailing={ranked ? 'Plays' : 'Played'} lead={ranked}>
         {items.map(({ song, trailing }, i) => {
           const mine = isOwnSong(song, uid);
           return (
@@ -45,11 +46,13 @@ export function PlayedSongList({ songs: items, source, ranked }: PlayedSongListP
               onAddToPlaylist={() => actions.addToPlaylist([song.id])}
               onEdit={mine ? actions.editSong : undefined}
               onTogglePublic={mine ? () => void setPublic([song], !song.isPublic) : undefined}
-              byline={song.owner && !mine ? `Shared by ${song.owner.name}` : undefined}
+              byline={
+                song.owner && !mine ? { verb: 'Shared by', name: song.owner.name } : undefined
+              }
             />
           );
         })}
-      </ul>
+      </SongList>
       {actions.dialogs}
     </>
   );

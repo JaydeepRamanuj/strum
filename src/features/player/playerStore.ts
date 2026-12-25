@@ -4,7 +4,13 @@ import { streamIsMp3, streamUrl } from '@/config/cloudinary';
 import type { PlaySource, RepeatMode } from '@/types/player';
 import type { Song } from '@/types/song';
 import { audioEngine, MEDIA_ERR_DECODE, type EngineEvent, type Track } from './audioEngine';
-import { loadVolume, saveVolume, type QueueSnapshot } from './playerPersistence';
+import {
+  loadQueueOpen,
+  loadVolume,
+  saveQueueOpen,
+  saveVolume,
+  type QueueSnapshot,
+} from './playerPersistence';
 import { initMediaSession, updateMediaSession } from './mediaSession';
 import { moveItem, nextIndex, prevTarget, shuffleAround } from './queueLogic';
 import { warmStream } from './nextTrack';
@@ -45,6 +51,8 @@ export interface PlayerState {
   repeat: RepeatMode;
   source: PlaySource | null;
   queueOpen: boolean;
+  /** The queue on Now Playing, which always opens without it. */
+  nowPlayingQueueOpen: boolean;
   /**
    * Set while listening in a room (features/rooms). The room decides what plays, so skipping,
    * seeking, shuffle, repeat and queue changes do nothing. Playing anything else leaves the room.
@@ -71,6 +79,7 @@ export interface PlayerState {
   setVolume: (volume: number) => void;
   toggleMute: () => void;
   setQueueOpen: (open: boolean) => void;
+  setNowPlayingQueueOpen: (open: boolean) => void;
 
   /** Puts a saved queue back in place, paused at the saved position. */
   restore: (snapshot: QueueSnapshot) => void;
@@ -593,7 +602,8 @@ export const usePlayerStore = create<PlayerState>(() => ({
   shuffle: false,
   repeat: 'off',
   source: null,
-  queueOpen: false,
+  queueOpen: loadQueueOpen(),
+  nowPlayingQueueOpen: false,
   roomId: null,
 
   playList: (songs, startIndex, source) => {
@@ -774,7 +784,12 @@ export const usePlayerStore = create<PlayerState>(() => ({
     set({ muted });
   },
 
-  setQueueOpen: (open) => set({ queueOpen: open }),
+  setQueueOpen: (open) => {
+    set({ queueOpen: open });
+    saveQueueOpen(open);
+  },
+
+  setNowPlayingQueueOpen: (open) => set({ nowPlayingQueueOpen: open }),
 
   restore: (snapshot) => {
     if (snapshot.songs.length === 0) return;

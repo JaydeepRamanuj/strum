@@ -15,7 +15,9 @@ export function usePlayerKeyboard(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (isTyping(e.target)) return;
+      // The seek and volume sliders use the arrow keys, but Space still plays and pauses.
+      const onSlider = e.target instanceof HTMLInputElement && e.target.type === 'range';
+      if (isTyping(e.target) && !(onSlider && e.key === ' ')) return;
 
       const s = usePlayerStore.getState();
       switch (e.key) {

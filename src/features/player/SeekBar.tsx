@@ -1,60 +1,42 @@
-import { useRef, useState } from 'react';
+import clsx from 'clsx';
 import { formatDuration } from '@/lib/formatters';
 import { usePlayerStore } from './playerStore';
+import type { useSeek } from './useSeek';
+import { Waveform } from './Waveform';
 
-/**
- * Scrub bar. While the user drags, the value follows the finger and the audio isn't moved
- * until release, so playback doesn't stutter. Keyboard arrows seek immediately.
- */
-export function SeekBar() {
-  const positionSec = usePlayerStore((s) => s.positionSec);
-  const durationSec = usePlayerStore((s) => s.durationSec);
-  const seek = usePlayerStore((s) => s.seek);
-  const hasSong = usePlayerStore((s) => s.queue.length > 0);
-  const inRoom = usePlayerStore((s) => s.roomId !== null);
+interface SeekBarProps {
+  seek: ReturnType<typeof useSeek>;
+  bars: number;
+  className?: string;
+}
 
-  const [dragValue, setDragValue] = useState<number | null>(null);
-  const dragging = useRef(false);
-
-  const max = durationSec > 0 ? durationSec : 0;
-  const shown = Math.min(dragValue ?? positionSec, max || positionSec);
+/** The current song's waveform. Click or drag to move within the song. */
+export function SeekBar({ seek, bars, className }: SeekBarProps) {
+  const songId = usePlayerStore((s) => s.queue[s.index]?.id ?? '');
+  const { positionSec, durationSec, inputProps } = seek;
+  const progress = durationSec > 0 ? positionSec / durationSec : 0;
 
   return (
-    <div className="flex w-full items-center gap-3 text-xs text-muted tabular-nums">
-      <span className="w-10 text-right">{formatDuration(shown)}</span>
+    <div className={clsx('group relative', className)}>
+      <Waveform songId={songId} bars={bars} progress={progress} className="h-full" />
+      {songId && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -inset-y-[3px] w-0.5 -translate-x-1/2 rounded-full bg-fg group-has-enabled:group-hover:w-1"
+          style={{ left: `${progress * 100}%` }}
+        />
+      )}
       <input
         type="range"
         aria-label="Seek"
-        min={0}
-        max={max}
-        step={0.1}
-        value={shown}
-        disabled={!hasSong || max === 0 || inRoom}
-        onPointerDown={() => {
-          dragging.current = true;
-        }}
-        onChange={(e) => {
-          const value = Number(e.target.value);
-          if (dragging.current) {
-            setDragValue(value);
-          } else {
-            seek(value); // keyboard or assistive tech: commit straight away
-          }
-        }}
-        onPointerUp={(e) => {
-          dragging.current = false;
-          if (dragValue !== null) {
-            seek(Number((e.target as HTMLInputElement).value));
-            setDragValue(null);
-          }
-        }}
-        onPointerCancel={() => {
-          dragging.current = false;
-          setDragValue(null);
-        }}
-        className="h-1 min-w-0 flex-1 cursor-pointer accent-accent disabled:cursor-default"
+        aria-valuetext={`${formatDuration(positionSec)} of ${formatDuration(durationSec)}`}
+        {...inputProps}
+        className="peer absolute inset-0 seek-input size-full"
       />
-      <span className="w-10">{formatDuration(max)}</span>
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -inset-1 rounded-md outline-2 outline-transparent peer-focus-visible:outline-accent"
+      />
     </div>
   );
 }

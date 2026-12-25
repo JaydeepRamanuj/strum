@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
+import { SearchField } from '@/components/SearchField';
+import { SongPickList } from '@/features/library/SongPickList';
 import { useAuth } from '@/features/auth/useAuth';
 import { filterSongs } from '@/features/library/sortSongs';
 import type { Song } from '@/types/song';
@@ -66,50 +68,26 @@ export function AddSongsDialog({ playlist, library, onClose }: AddSongsDialogPro
         </Button>
       }
     >
-      <label className="mb-3 block">
-        <span className="sr-only">Find songs</span>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Find songs"
-          className="h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent"
-        />
-      </label>
+      <SearchField
+        label="Find songs"
+        value={query}
+        onChange={setQuery}
+        placeholder="Find songs"
+        className="mb-2.5 bg-bg!"
+      />
       {candidates.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">
+        <p className="py-7 text-center text-muted">
           {library.every((s) => inPlaylist.has(s.id))
             ? 'All your songs are already here.'
             : 'No songs match.'}
         </p>
       ) : (
-        <ul className="max-h-[50dvh] space-y-0.5 overflow-y-auto">
-          {candidates.map((song) => {
-            const checked = selected.has(song.id);
-            return (
-              <li key={song.id}>
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={checked}
-                  onClick={() => toggle(song.id)}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2"
-                >
-                  <span
-                    className={`flex size-5 shrink-0 items-center justify-center rounded border ${checked ? 'border-accent bg-accent text-accent-fg' : 'border-muted'}`}
-                    aria-hidden
-                  >
-                    {checked && '✓'}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">{song.title}</span>
-                    <span className="block truncate text-xs text-muted">{song.artist}</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <SongPickList
+          songs={candidates}
+          picked={selected}
+          onToggle={toggle}
+          markPrivate={'ownerUid' in playlist || playlist.isPublic}
+        />
       )}
       {publishDialog}
     </Modal>

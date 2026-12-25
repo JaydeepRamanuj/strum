@@ -1,6 +1,8 @@
-import { ListMusic, Search } from 'lucide-react';
+import { ListMusic } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { cardGridClass } from '@/components/cardGrid';
 import { EmptyState } from '@/components/EmptyState';
+import { SearchField } from '@/components/SearchField';
 import { Spinner } from '@/components/Spinner';
 import { useAuth } from '@/features/auth/useAuth';
 import { DiscoverPlaylistCard } from './DiscoverPlaylistCard';
@@ -8,9 +10,6 @@ import { discoverPlaylists } from './publicPlaylists';
 import { usePins } from './usePins';
 import { usePublicPlaylists } from './usePublicPlaylists';
 import { usePublicSongs } from './usePublicSongs';
-
-const inputClass =
-  'h-10 w-full rounded-full border border-border bg-surface-2 pr-4 pl-9 text-sm outline-none focus:border-accent';
 
 /** Playlists friends made public, newest first. */
 export function DiscoverPlaylistsTab() {
@@ -54,28 +53,23 @@ export function DiscoverPlaylistsTab() {
   }
 
   return (
-    <div className="px-4 pb-6 md:px-8">
-      <label className="relative mb-3 block sm:max-w-xs">
-        <span className="sr-only">Find a shared playlist</span>
-        <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-          aria-hidden
-        />
-        <input
-          type="search"
+    <div className="pb-7">
+      <div className="px-4 pb-3 md:px-6">
+        <SearchField
+          label="Find a shared playlist"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
           placeholder="Playlist or friend"
-          className={inputClass}
+          className="md:max-w-80"
         />
-      </label>
+      </div>
 
       {visible.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted">
+        <p className="px-4 py-7 text-center text-muted">
           {query ? `No shared playlists match “${query}”.` : 'No playlists here yet.'}
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <ul className={cardGridClass}>
           {visible.map((item) => (
             <li key={item.playlist.id}>
               <DiscoverPlaylistCard

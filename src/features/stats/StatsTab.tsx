@@ -47,11 +47,11 @@ export function StatsTab({
   }
   if (empty) return <EmptyState icon={icon} title={emptyTitle} description={emptyDescription} />;
   return (
-    <div className="px-4 pb-4 md:px-8">
-      <div className="flex items-center justify-between gap-3 pb-2">
-        <p className="text-sm text-muted">{caption}</p>
-        <Button variant="secondary" className="shrink-0" onClick={onPlayAll}>
-          <Play className="size-4" aria-hidden />
+    <div className="pb-7">
+      <div className="flex items-center justify-between gap-3 px-4 pb-3.5 md:px-6">
+        <p className="text-muted">{caption}</p>
+        <Button variant="secondary" size="sm" onClick={onPlayAll}>
+          <Play className="fill-current" aria-hidden />
           Play all
         </Button>
       </div>

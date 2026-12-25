@@ -1,7 +1,9 @@
+import clsx from 'clsx';
 import { useSortable } from '@dnd-kit/sortable';
 import { GripVertical, X } from 'lucide-react';
 import { Cover } from '@/components/Cover';
 import { IconButton } from '@/components/IconButton';
+import { formatDuration } from '@/lib/formatters';
 import type { Song } from '@/types/song';
 
 interface QueueRowProps {
@@ -28,27 +30,35 @@ export function QueueRow({ id, song, note, readOnly = false, onRemove }: QueueRo
         transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
         transition,
       }}
-      className={`flex items-center gap-2 rounded-lg px-2 py-1.5 ${isDragging ? 'bg-surface-2 opacity-80' : ''}`}
+      className={clsx(
+        'relative flex items-center gap-2.5 rounded-[7px] py-1.5 pr-1 hover:bg-hover',
+        readOnly ? 'pl-2' : 'pl-0.5',
+        isDragging && 'z-10 bg-surface shadow-pop',
+      )}
     >
       {!readOnly && (
         <button
           type="button"
           aria-label={`Reorder ${song.title}`}
-          className="cursor-grab touch-none p-1 text-muted hover:text-fg"
+          className="-mr-2 grid h-9 w-6.5 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted hover:text-fg"
           {...attributes}
           {...listeners}
         >
           <GripVertical className="size-4" aria-hidden />
         </button>
       )}
-      <Cover src={song.coverUrl} seed={song.id} className="size-9" rounded="md" />
+      <Cover src={song.coverUrl} seed={song.id} className="size-8.5" />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{song.title}</p>
+        <p className="truncate font-medium">{song.title}</p>
         <p className="truncate text-xs text-muted">
           {[song.artist, note].filter(Boolean).join(' · ')}
         </p>
       </div>
-      {!readOnly && (
+      {readOnly ? (
+        <span className="pr-1.5 text-xs text-muted tabular-nums">
+          {formatDuration(song.durationSec)}
+        </span>
+      ) : (
         <IconButton
           label={`Remove ${song.title} from queue`}
           icon={<X className="size-4" />}

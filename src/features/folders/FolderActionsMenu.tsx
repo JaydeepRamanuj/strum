@@ -58,8 +58,9 @@ export function FolderActionsMenu({ folder, onDeleted, triggerClassName }: Folde
         trigger={({ toggle }) => (
           <IconButton
             label={`More options for ${folder.name}`}
-            icon={<EllipsisVertical className="size-5" />}
+            icon={<EllipsisVertical className="size-[17px]" />}
             size="sm"
+            aria-haspopup="menu"
             onClick={toggle}
             className={triggerClassName}
           />
@@ -99,11 +100,9 @@ export function FolderActionsMenu({ folder, onDeleted, triggerClassName }: Folde
           open
           onClose={() => setDialog(null)}
           title={`Delete “${folder.name}”?`}
+          stackFooter
           footer={
             <>
-              <Button variant="ghost" onClick={() => setDialog(null)}>
-                Cancel
-              </Button>
               <Button
                 variant="danger"
                 onClick={async () => {
@@ -119,12 +118,12 @@ export function FolderActionsMenu({ folder, onDeleted, triggerClassName }: Folde
                   setDialog(null);
                 }}
               >
-                Move contents to parent
+                Move contents up a level
               </Button>
             </>
           }
         >
-          <p className="text-sm text-muted">
+          <p className="text-muted">
             This folder holds {childPlaylists} {childPlaylists === 1 ? 'playlist' : 'playlists'}
             {childFolders > 0 &&
               ` and ${childFolders} ${childFolders === 1 ? 'folder' : 'folders'}`}

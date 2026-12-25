@@ -1,40 +1,40 @@
 import clsx from 'clsx';
-import { NavLink } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { UploadBadge } from '@/features/upload/UploadBadge';
-import { NAV_ITEMS } from './navItems';
-
-const MOBILE_ITEMS = NAV_ITEMS.filter((item) => !item.desktopOnly);
+import { isActive, TAB_ITEMS } from './navItems';
 
 /** Mobile (<md) bottom tab bar. Uploads in progress show on Library, where Upload lives. */
 export function BottomTabBar() {
+  const { pathname } = useLocation();
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="grid h-tabbar grid-cols-5">
-        {MOBILE_ITEMS.map(({ to, label, icon: Icon }) => (
-          <li key={to}>
-            <NavLink
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                clsx(
-                  'flex h-full min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] font-medium',
-                  isActive ? 'text-fg' : 'text-muted',
-                )
-              }
-            >
-              <span className="relative">
-                <Icon className="size-5" aria-hidden />
-                {to === '/library' && (
-                  <UploadBadge className="absolute -top-1.5 -right-3 size-5 min-w-0 px-0 text-[10px]" />
+        {TAB_ITEMS.map((item) => {
+          const on = isActive(item, pathname);
+          return (
+            <li key={item.to}>
+              <Link
+                to={item.to}
+                aria-current={on ? 'page' : undefined}
+                className={clsx(
+                  'flex h-full min-w-0 flex-col items-center justify-center gap-1 text-2xs',
+                  on ? 'text-accent' : 'text-muted',
                 )}
-              </span>
-              <span className="max-w-full truncate px-0.5">{label}</span>
-            </NavLink>
-          </li>
-        ))}
+              >
+                <span className="relative">
+                  <item.icon className="size-5" aria-hidden />
+                  {item.to === '/library' && (
+                    <UploadBadge className="absolute -top-2 left-3.5 text-[11px]" />
+                  )}
+                </span>
+                <span className="max-w-full truncate">{item.label}</span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

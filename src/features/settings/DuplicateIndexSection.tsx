@@ -3,6 +3,7 @@ import { Button } from '@/components/Button';
 import { toast } from '@/components/toastStore';
 import { usePublicSongs } from '@/features/discover/usePublicSongs';
 import { rebuildDuplicateIndex, type DuplicateSkip } from '@/features/library/songApi';
+import { SettingsSection } from './SettingsSection';
 
 /**
  * Admin tool: public songs shared before duplicate checking existed have no claim on their title
@@ -29,11 +30,8 @@ export function DuplicateIndexSection() {
   };
 
   return (
-    <section aria-labelledby="dup-index-heading">
-      <h2 id="dup-index-heading" className="text-lg font-semibold">
-        Duplicate check
-      </h2>
-      <p className="mt-1 text-sm text-muted">
+    <SettingsSection title="Duplicate check">
+      <p className="text-muted">
         {loading
           ? 'Loading public songs…'
           : pending.length === 0
@@ -47,8 +45,8 @@ export function DuplicateIndexSection() {
       )}
       {duplicates && duplicates.length > 0 && (
         <div className="mt-4">
-          <p className="text-sm font-medium">Copies of songs already in Discover</p>
-          <ul className="mt-1 space-y-1 text-sm text-muted">
+          <p className="font-medium">Copies of songs already in Discover</p>
+          <ul className="mt-1 space-y-1 text-muted">
             {duplicates.map(({ song, reason }) => (
               <li key={song.id}>
                 “{song.title}” by {song.artist} (shared by {song.owner?.name ?? 'a friend'}):{' '}
@@ -58,6 +56,6 @@ export function DuplicateIndexSection() {
           </ul>
         </div>
       )}
-    </section>
+    </SettingsSection>
   );
 }

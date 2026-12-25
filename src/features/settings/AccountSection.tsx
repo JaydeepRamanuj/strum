@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/useAuth';
 import { UserAvatar } from '@/features/auth/UserAvatar';
 import { useSongs } from '@/features/library/useSongs';
 import { formatBytes } from '@/lib/formatters';
+import { SettingsSection } from './SettingsSection';
 
 const sum = (songs: { bytes: number }[]) => songs.reduce((total, s) => total + (s.bytes || 0), 0);
 
@@ -19,26 +20,23 @@ export function AccountSection() {
   const waiting = sum(deleted);
 
   return (
-    <section aria-labelledby="account-heading">
-      <h2 id="account-heading" className="text-lg font-semibold">
-        Account
-      </h2>
-      <div className="mt-3 flex flex-wrap items-center gap-4">
+    <SettingsSection title="Account">
+      <div className="flex flex-wrap items-center gap-3">
         <UserAvatar name={name} photoURL={user.photoURL} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{name}</p>
+          <p className="truncate font-medium">{name}</p>
           {user.email && <p className="truncate text-xs text-muted">{user.email}</p>}
         </div>
         <Button variant="secondary" onClick={() => void signOut()}>
-          <LogOut className="size-4" aria-hidden />
+          <LogOut aria-hidden />
           Sign out
         </Button>
       </div>
-      <p className="mt-3 text-sm text-muted">
-        Storage used by your songs: <span className="text-fg">{formatBytes(used)}</span> in{' '}
-        {library.length} {library.length === 1 ? 'song' : 'songs'}
-        {waiting > 0 && ` (plus ${formatBytes(waiting)} in deleted files, until they're removed)`}.
+      <p className="mt-3 text-muted">
+        Your songs use {formatBytes(used)} in {library.length}{' '}
+        {library.length === 1 ? 'song' : 'songs'}.
+        {waiting > 0 && ` Deleted files use another ${formatBytes(waiting)}.`}
       </p>
-    </section>
+    </SettingsSection>
   );
 }

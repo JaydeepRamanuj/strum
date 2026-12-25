@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Button } from '@/components/Button';
+import { inputClass, labelClass } from '@/components/fieldStyles';
 import { Modal } from '@/components/Modal';
 import { friendlyError, ValidationError } from '@/lib/errors';
 import type { RoomDetails } from '@/types/room';
@@ -12,9 +13,6 @@ interface RoomDetailsDialogProps {
   onClose: () => void;
 }
 
-const inputClass =
-  'h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent';
-
 const EMPTY: RoomDetails = { name: '', genre: '', description: null, activeTimes: '' };
 
 /** Name, genre, usual times and description. Lengths match `firestore.rules`. */
@@ -25,6 +23,7 @@ export function RoomDetailsDialog({
   onSubmit,
   onClose,
 }: RoomDetailsDialogProps) {
+  const formId = useId();
   const [name, setName] = useState(initial.name);
   const [genre, setGenre] = useState(initial.genre);
   const [activeTimes, setActiveTimes] = useState(initial.activeTimes);
@@ -60,7 +59,7 @@ export function RoomDetailsDialog({
     hint?: string,
   ) => (
     <label className="block">
-      <span className="mb-1 block text-xs font-medium text-muted">{label}</span>
+      <span className={labelClass}>{label}</span>
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -73,8 +72,22 @@ export function RoomDetailsDialog({
   );
 
   return (
-    <Modal open onClose={onClose} title={title}>
-      <form onSubmit={submit} className="space-y-3">
+    <Modal
+      open
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={busy || !name.trim()}>
+            {submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="space-y-3">
         {field('Room name', name, setName, 60, 'Late Night Lo-fi')}
         {field('Genre (optional)', genre, setGenre, 40, 'Lo-fi')}
         {field(
@@ -86,28 +99,20 @@ export function RoomDetailsDialog({
           'Just so friends know when to drop in. You can start the room any time.',
         )}
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-muted">Description (optional)</span>
+          <span className={labelClass}>Description (optional)</span>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={300}
             rows={3}
-            className="w-full resize-none rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
+            className={`${inputClass} h-auto! resize-none py-2`}
           />
         </label>
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy || !name.trim()}>
-            {submitLabel}
-          </Button>
-        </div>
       </form>
     </Modal>
   );

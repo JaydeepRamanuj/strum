@@ -1,15 +1,20 @@
-import { Check, ListMusic, Plus } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Button } from '@/components/Button';
+import { inputClass } from '@/components/fieldStyles';
 import { Modal } from '@/components/Modal';
+import { SearchField } from '@/components/SearchField';
 import { toast } from '@/components/toastStore';
 import { useAuth } from '@/features/auth/useAuth';
 import { usePublicPlaylists } from '@/features/discover/usePublicPlaylists';
+import { usePlayableSongs } from '@/features/discover/usePublicSongs';
 import { flattenFolders } from '@/features/folders/folderTree';
 import { useFolders } from '@/features/folders/useFolders';
 import { friendlyError } from '@/lib/errors';
 import { normalizeText } from '@/lib/keywords';
 import { addSongs, createPlaylist } from './playlistApi';
+import { PlaylistCover } from './PlaylistCover';
+import { resolvePlaylistSongs } from './resolvePlaylistSongs';
 import { useAddToPlaylist, type AddTarget } from './useAddToPlaylist';
 import { usePlaylists } from './usePlaylists';
 
@@ -17,9 +22,6 @@ interface AddToPlaylistDialogProps {
   songIds: string[];
   onClose: () => void;
 }
-
-const inputClass =
-  'h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent';
 
 /**
  * Adds one or more songs to a playlist. Playlists that already hold every song show a check.
@@ -31,6 +33,7 @@ export function AddToPlaylistDialog({ songIds, onClose }: AddToPlaylistDialogPro
   const uid = user?.uid ?? null;
   const { playlists, loading } = usePlaylists();
   const { playlists: publicPlaylists } = usePublicPlaylists();
+  const { songs: playable } = usePlayableSongs();
   const { folders } = useFolders();
   const [filter, setFilter] = useState('');
   const [newName, setNewName] = useState('');
@@ -109,26 +112,23 @@ export function AddToPlaylistDialog({ songIds, onClose }: AddToPlaylistDialogPro
           />
         </label>
         <Button type="submit" variant="secondary" disabled={busy || !newName.trim()}>
-          <Plus className="size-4" aria-hidden />
+          <Plus aria-hidden />
           Create
         </Button>
       </form>
 
-      <label className="mb-2 block">
-        <span className="sr-only">Find a playlist</span>
-        <input
-          type="search"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder="Find a playlist"
-          className={inputClass}
-        />
-      </label>
+      <SearchField
+        label="Find a playlist"
+        value={filter}
+        onChange={setFilter}
+        placeholder="Find a playlist"
+        className="mb-2 bg-bg!"
+      />
 
-      <ul className="max-h-[50dvh] space-y-0.5 overflow-y-auto">
-        {loading && <li className="py-6 text-center text-sm text-muted">Loading playlists…</li>}
+      <ul className="-mx-2.5 max-h-[48dvh] overflow-y-auto">
+        {loading && <li className="py-6 text-center text-muted">Loading playlists…</li>}
         {!loading && visible.length === 0 && (
-          <li className="py-6 text-center text-sm text-muted">
+          <li className="py-6 text-center text-muted">
             {playlists.length === 0 ? 'No playlists yet. Create one above.' : 'No matches.'}
           </li>
         )}
@@ -140,13 +140,18 @@ export function AddToPlaylistDialog({ songIds, onClose }: AddToPlaylistDialogPro
                 type="button"
                 disabled={busy || added}
                 onClick={() => addTo(p)}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-surface-2 disabled:opacity-60"
+                className="flex min-h-12.5 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left -outline-offset-2 hover:bg-hover disabled:pointer-events-none disabled:opacity-60"
               >
-                <ListMusic className="size-5 shrink-0 text-muted" aria-hidden />
+                <PlaylistCover
+                  coverUrl={null}
+                  songs={resolvePlaylistSongs(p.songIds.slice(0, 4), playable)}
+                  seed={p.id}
+                  className="size-9.5"
+                />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{p.name}</span>
+                  <span className="block truncate font-medium">{p.name}</span>
                   <span className="block truncate text-xs text-muted">
-                    {placeLabel(p)} · {p.songIds.length} {p.songIds.length === 1 ? 'song' : 'songs'}
+                    {placeLabel(p)}, {p.songIds.length} {p.songIds.length === 1 ? 'song' : 'songs'}
                   </span>
                 </span>
                 {added && (

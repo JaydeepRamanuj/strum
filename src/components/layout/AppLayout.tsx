@@ -1,46 +1,46 @@
-import { AudioLines } from 'lucide-react';
-import { Suspense } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Suspense, useEffect, useRef } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Spinner } from '@/components/Spinner';
-import { ProfileMenu } from '@/features/auth/ProfileMenu';
 import { MiniPlayer } from '@/features/player/MiniPlayer';
 import { PlayerBar } from '@/features/player/PlayerBar';
 import { QueuePanel } from '@/features/player/QueuePanel';
-import { usePlayerStore } from '@/features/player/playerStore';
 import { usePlayerKeyboard } from '@/features/player/usePlayerKeyboard';
-import { OfflineBadge } from '@/features/offline/OfflineBadge';
 import { useOfflineDownloads } from '@/features/offline/useOfflineDownloads';
 import { OfflineBanner } from '@/features/pwa/OfflineBanner';
 import { useIosInstallHint } from '@/features/pwa/useInstallApp';
+import { QuickSearch } from '@/features/search/QuickSearch';
 import { BottomTabBar } from './BottomTabBar';
 import { Sidebar } from './Sidebar';
 
 /**
- * Desktop: sidebar | main, with a player bar along the bottom.
- * Mobile: slim top bar (logo + account), main, and a mini-player above the bottom tab bar.
+ * Desktop: sidebar | page | queue, with a player bar along the bottom.
+ * Mobile: the page, then a mini-player and the tab bar. Now Playing has the whole screen there.
  */
 export function AppLayout() {
   usePlayerKeyboard();
   useIosInstallHint();
   useOfflineDownloads();
-  const queueOpen = usePlayerStore((s) => s.queueOpen);
+  const { pathname } = useLocation();
+  const fullScreen = pathname === '/now-playing';
+
+  // Each page starts at its top.
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [pathname]);
+
   return (
-    <div className="flex h-dvh">
-      {/* min-w-0: without it, long nowrap titles widen the page past the phone screen.
-          Desktop: the open queue panel takes its width from the page instead of covering it. */}
-      <div className={`flex min-h-0 min-w-0 flex-1 md:pb-player ${queueOpen ? 'md:pr-96' : ''}`}>
+    <div className="flex h-dvh flex-col">
+      <div className="flex min-h-0 flex-1">
         <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-between border-b border-border px-4 pt-[env(safe-area-inset-top)] md:hidden">
-            <span className="flex h-12 items-center gap-2 font-bold">
-              <AudioLines className="size-5 text-accent" aria-hidden />
-              Strum
-              <OfflineBadge />
-            </span>
-            <ProfileMenu />
-          </header>
+        {/* min-w-0: without it, long nowrap titles widen the page past the phone screen. */}
+        <div className="flex min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
           <OfflineBanner />
-          <main className="min-w-0 flex-1 overflow-y-auto pb-[calc(var(--spacing-tabbar)+env(safe-area-inset-bottom)+4.5rem)] md:pb-0">
+          {/* Lists and grids fit themselves to this area's width (@container/main). */}
+          <main
+            ref={mainRef}
+            className="@container/main min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto overscroll-contain"
+          >
             <Suspense
               fallback={
                 <div className="flex justify-center py-24">
@@ -52,11 +52,16 @@ export function AppLayout() {
             </Suspense>
           </main>
         </div>
+        <QueuePanel />
       </div>
       <PlayerBar />
-      <MiniPlayer />
-      <QueuePanel />
-      <BottomTabBar />
+      {!fullScreen && (
+        <>
+          <MiniPlayer />
+          <BottomTabBar />
+        </>
+      )}
+      <QuickSearch />
     </div>
   );
 }

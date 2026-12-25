@@ -9,7 +9,7 @@ export function UploadBadge({ className }: { className?: string }) {
     <span
       aria-label={`${count} uploads in progress`}
       className={clsx(
-        'flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-accent-fg tabular-nums',
+        'rounded-md bg-accent px-1.5 text-2xs font-semibold text-accent-fg tabular-nums',
         className,
       )}
     >

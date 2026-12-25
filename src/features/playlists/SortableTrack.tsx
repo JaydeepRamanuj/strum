@@ -17,14 +17,18 @@ export function SortableTrack({ sortable, ...rowProps }: TrackProps) {
   const style = {
     transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
     transition,
-    opacity: isDragging ? 0.6 : undefined,
+    ...(isDragging && {
+      zIndex: 10,
+      background: 'var(--p-surface)',
+      boxShadow: 'var(--shadow-pop)',
+    }),
   };
 
   const handle = sortable ? (
     <button
       type="button"
       aria-label={`Drag ${rowProps.song.title} to reorder`}
-      className="touch-none rounded p-1 text-muted hover:text-fg"
+      className="grid h-10 w-6.5 cursor-grab touch-none place-items-center rounded-md text-muted hover:text-fg"
       {...attributes}
       {...listeners}
     >

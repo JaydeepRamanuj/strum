@@ -1,6 +1,8 @@
-import { Compass, Search } from 'lucide-react';
+import { Compass } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '@/components/EmptyState';
+import { SearchField } from '@/components/SearchField';
+import { Segmented } from '@/components/Segmented';
 import { Select } from '@/components/Select';
 import { Spinner } from '@/components/Spinner';
 import { useAuth } from '@/features/auth/useAuth';
@@ -14,14 +16,11 @@ import {
 } from './publicSongs';
 import { usePublicSongs } from './usePublicSongs';
 
-const FILTER_LABELS: Record<DiscoverFilter, string> = {
-  everyone: 'Everyone',
-  others: 'Friends',
-  mine: 'Mine',
-};
-
-const inputClass =
-  'h-10 rounded-full border border-border bg-surface-2 text-sm outline-none focus:border-accent';
+const FILTERS: { id: DiscoverFilter; label: string }[] = [
+  { id: 'everyone', label: 'Everyone' },
+  { id: 'others', label: 'Friends' },
+  { id: 'mine', label: 'Mine' },
+];
 
 /**
  * Songs that any Strum user made public. Anyone can play, queue and add them to their own
@@ -66,47 +65,16 @@ export function DiscoverSongsTab() {
       )}
 
       {!loading && !error && songs.length > 0 && (
-        <div className="px-4 md:px-8">
-          <p className="mb-3 text-sm text-muted">
-            {songs.length} {songs.length === 1 ? 'song' : 'songs'} shared by friends
-          </p>
-          <div
-            role="group"
-            aria-label="Shared by"
-            className="mb-3 inline-flex rounded-full bg-surface-2 p-1"
-          >
-            {(Object.keys(FILTER_LABELS) as DiscoverFilter[]).map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={filter === key}
-                onClick={() => setFilter(key)}
-                className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors sm:px-4 ${
-                  filter === key ? 'bg-surface text-fg shadow' : 'text-muted hover:text-fg'
-                }`}
-              >
-                {FILTER_LABELS[key]}
-              </button>
-            ))}
-          </div>
-
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <label className="relative min-w-0 flex-1 sm:max-w-xs">
-              <span className="sr-only">Filter shared songs</span>
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-                aria-hidden
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Song, artist or friend"
-                className={`${inputClass} w-full pr-4 pl-9`}
-              />
-            </label>
+        <div className="pb-7">
+          <div className="flex flex-wrap items-center gap-2 px-4 pb-3 md:px-6">
+            <SearchField
+              label="Filter shared songs"
+              value={query}
+              onChange={setQuery}
+              placeholder="Song, artist or friend"
+              className="flex-[1_1_10rem] md:max-w-80"
+            />
             <Select
-              pill
               label="Sort by"
               value={sort}
               onChange={setSort}
@@ -115,10 +83,11 @@ export function DiscoverSongsTab() {
                 label: DISCOVER_SORT_LABELS[key],
               }))}
             />
+            <Segmented label="Shared by" value={filter} onChange={setFilter} options={FILTERS} />
           </div>
 
           {visible.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted">
+            <p className="px-4 py-7 text-center text-muted">
               {query ? `No shared songs match “${query}”.` : 'No songs here yet.'}
             </p>
           ) : (

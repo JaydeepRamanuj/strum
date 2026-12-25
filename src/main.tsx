@@ -3,10 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { ConfigErrorScreen } from '@/components/ConfigErrorScreen';
 import { parseEnv } from '@/config/env';
 import { initInstallPrompt } from '@/features/pwa/installPrompt';
+import { initTheme } from '@/features/theme/themeStore';
 import './index.css';
 
 // The browser fires its "can be installed" event once, early; listen before React renders.
 initInstallPrompt();
+initTheme();
 
 const root = createRoot(document.getElementById('root')!);
 const envResult = parseEnv(import.meta.env);

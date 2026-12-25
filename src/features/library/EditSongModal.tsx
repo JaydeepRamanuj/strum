@@ -1,5 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/Button';
+import { Cover } from '@/components/Cover';
+import { inputClass, labelClass, textLinkClass } from '@/components/fieldStyles';
 import { Modal } from '@/components/Modal';
 import { toast } from '@/components/toastStore';
 import { uploadToCloudinary } from '@/features/upload/cloudinaryUpload';
@@ -13,10 +15,6 @@ interface EditSongModalProps {
   song: Song;
   onClose: () => void;
 }
-
-const inputClass =
-  'h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent';
-const labelClass = 'mb-1 block text-xs font-medium text-muted';
 
 /**
  * Edit title/artist/album, optionally replace the cover, and share or unshare in Discover.
@@ -112,22 +110,14 @@ export function EditSongModal({ song, onClose }: EditSongModalProps) {
         </>
       }
     >
-      <form id="edit-song-form" onSubmit={save} className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-surface-2">
-            {(previewUrl ?? song.coverUrl) ? (
-              <img
-                src={previewUrl ?? song.coverUrl ?? ''}
-                alt=""
-                className="size-full object-cover"
-              />
-            ) : null}
-          </div>
+      <form id="edit-song-form" onSubmit={save} className="space-y-3">
+        <div className="flex items-center gap-3.5">
+          <Cover src={previewUrl ?? song.coverUrl} seed={song.id} className="size-18" />
           <div>
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="text-sm font-medium text-accent hover:underline"
+              className={textLinkClass}
             >
               Replace cover
             </button>
@@ -164,25 +154,30 @@ export function EditSongModal({ song, onClose }: EditSongModalProps) {
             You're editing this as an admin. The change also shows in {song.owner?.name}'s library.
           </p>
         ) : (
-          <label className="flex items-start gap-3 rounded-lg border border-border bg-surface-2 p-3">
+          <label className="flex cursor-pointer items-center gap-3 rounded-[9px] border border-border px-3 py-2.5">
             <input
               type="checkbox"
+              role="switch"
               checked={isPublic}
               onChange={(e) => setIsPublic(e.target.checked)}
-              className="mt-0.5 size-4 shrink-0 accent-accent"
+              className="peer sr-only"
             />
-            <span className="min-w-0">
-              <span className="block text-sm font-medium">Public</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Public</span>
               <span className="block text-xs text-muted">
                 Friends on Strum can find and play it in Discover, and add it to their playlists.
                 They see your name, not your email.
               </span>
             </span>
+            <span
+              aria-hidden
+              className="relative h-[25px] w-10.5 shrink-0 rounded-lg bg-border outline-2 outline-offset-2 outline-transparent transition-colors peer-checked:bg-accent peer-focus-visible:outline-accent after:absolute after:top-[3px] after:left-[3px] after:size-[19px] after:rounded-[5px] after:bg-fg after:transition-transform peer-checked:after:translate-x-[17px] peer-checked:after:bg-accent-fg"
+            />
           </label>
         )}
 
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {error}
           </p>
         )}

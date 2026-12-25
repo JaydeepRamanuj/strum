@@ -1,36 +1,259 @@
 @import 'tailwindcss';
 
-/*
- * Strum theme — dark only, emerald accent (decisions #2, #3).
- * Use these tokens (bg-surface, text-muted, bg-accent, …) instead of raw palette colours.
- */
-@theme {
-  --color-bg: var(--color-zinc-950);
-  --color-surface: var(--color-zinc-900);
-  --color-surface-2: var(--color-zinc-800);
-  --color-border: var(--color-zinc-800);
-  --color-fg: var(--color-zinc-50);
-  --color-muted: var(--color-zinc-400);
-  --color-accent: var(--color-emerald-500);
-  --color-accent-hover: var(--color-emerald-400);
-  --color-accent-fg: var(--color-zinc-950);
-  --color-danger: var(--color-red-500);
+/* Geist, only the Latin alphabets: other scripts use the device's own fonts. */
+@font-face {
+  font-family: 'Geist Variable';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../node_modules/@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Geist Variable';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
-  --spacing-player: 4.5rem;
-  --spacing-tabbar: 3.5rem;
+/*
+ * Strum's colours. A palette (src/features/theme/palettes.ts) sets the --p-* values on <html>;
+ * these are Emerald, the default. Registered as colours so switching palette fades.
+ */
+@property --p-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #15181a;
+}
+@property --p-surface {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1c2023;
+}
+@property --p-border {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #2b3135;
+}
+@property --p-fg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #eef1f2;
+}
+@property --p-muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #97a2a7;
+}
+@property --p-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #35d399;
+}
+@property --p-accent-fg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #04160e;
+}
+@property --p-danger {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ff8f85;
+}
+
+/* Use these tokens (bg-surface, text-muted, bg-tint, …) instead of raw palette colours. */
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: var(--p-bg);
+  --color-surface: var(--p-surface);
+  --color-border: var(--p-border);
+  --color-fg: var(--p-fg);
+  --color-muted: var(--p-muted);
+  --color-accent: var(--p-accent);
+  --color-accent-fg: var(--p-accent-fg);
+  --color-danger: var(--p-danger);
+
+  /* Mixed from the palette, so a palette needs only the values above. */
+  --color-tint: color-mix(in oklab, var(--p-accent) 10%, var(--p-bg));
+  --color-hover: color-mix(in oklab, var(--p-fg) 6%, transparent);
+  --color-selected: color-mix(in oklab, var(--p-fg) 10%, transparent);
+  --color-accent-soft: color-mix(in oklab, var(--p-accent) 62%, var(--p-bg));
+  --color-wave: color-mix(in oklab, var(--p-muted) 48%, var(--p-bg));
+}
+
+@theme {
+  --text-2xs: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm--line-height: 1.4;
+
+  --shadow-pop: 0 18px 50px -12px rgb(0 0 0 / 0.45);
+  --ease-sheet: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --spacing-player: 4rem;
+  --spacing-mini: 3.625rem;
+  --spacing-tabbar: 3.625rem;
+
+  --animate-sheet: sheet 0.26s var(--ease-sheet);
+  --animate-rise: rise 0.25s var(--ease-sheet);
+  --animate-eq: eq 0.9s ease-in-out infinite alternate;
+  --animate-live: live 2s ease-in-out infinite;
+
+  @keyframes sheet {
+    from {
+      transform: translateY(40%);
+      opacity: 0;
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(10px);
+      opacity: 0;
+    }
+  }
+  @keyframes eq {
+    to {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes live {
+    50% {
+      opacity: 0.35;
+    }
+  }
 }
 
 @layer base {
   html {
     color-scheme: dark;
+    transition:
+      --p-bg 0.5s,
+      --p-surface 0.5s,
+      --p-border 0.5s,
+      --p-fg 0.3s,
+      --p-muted 0.3s,
+      --p-accent 0.5s,
+      --p-accent-fg 0.3s;
   }
 
   body {
-    @apply bg-bg text-fg antialiased;
+    @apply bg-bg text-sm text-fg antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
   #root {
     @apply min-h-dvh;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold tracking-tight;
+  }
+
+  button:not(:disabled),
+  [role='option'] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--p-accent);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 0;
+  }
+
+  ::placeholder {
+    color: var(--p-muted);
+    opacity: 1;
+  }
+
+  input[type='search']::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  * {
+    scrollbar-color: var(--p-border) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/*
+ * The seek bar is a real range input laid invisibly over the waveform. The thumb is almost zero wide
+ * so that a click lands on exactly the point under the pointer.
+ */
+@utility seek-input {
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+  &:disabled {
+    cursor: default;
+  }
+  &::-webkit-slider-runnable-track {
+    height: 100%;
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 1px;
+    height: 100%;
+    opacity: 0;
+  }
+  &::-moz-range-thumb {
+    width: 1px;
+    height: 100%;
+    border: 0;
+    opacity: 0;
+  }
+}
+
+/* Volume slider. `--v` is the filled part, e.g. "72%". */
+@utility volume-input {
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--p-fg) var(--v), var(--p-border) var(--v));
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border-radius: 4px;
+    background: var(--p-fg);
+  }
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--p-fg) var(--v), var(--p-border) var(--v));
+  }
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 4px;
+    background: var(--p-fg);
   }
 }
