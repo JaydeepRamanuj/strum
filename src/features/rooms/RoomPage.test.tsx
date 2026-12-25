@@ -296,6 +296,13 @@ describe("the room's owner", () => {
     await waitFor(() => expect(messages()).toContain('Your room closes when this song ends'));
   });
 
+  it('can line up songs again after a stopped room has ended', () => {
+    mine({ songs: [roomSong('a')], closing: true, startedAtMs: Date.now() - 500_000 });
+    renderPage('u1');
+    expect(button('Add songs')).toBeInTheDocument();
+    expect(button('Start room')).toBeInTheDocument();
+  });
+
   it('accepts a request to the end of the queue, naming who asked, or declines it', async () => {
     mine({}, [request('u3_0', 'x'), request('u3_1', 'y')]);
     renderPage('u1');

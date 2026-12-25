@@ -171,9 +171,9 @@ export function RoomPage() {
     toast.success(`Asked ${room.ownerName} to play ${songs.length === 1 ? 'it' : 'them'}`);
   };
 
-  const canRequest = joined && live && !mine && !room.closing;
+  const canRequest = joined && live && !mine && !session.closing;
   const status = live
-    ? room.closing
+    ? session.closing
       ? 'Closing after this song'
       : null
     : mine
@@ -259,13 +259,13 @@ export function RoomPage() {
               Request a song
             </Button>
           )}
-          {mine && !room.closing && (
+          {mine && !session.closing && (
             <Button variant="secondary" onClick={() => setDialog('add')}>
               <Plus className="size-4" aria-hidden />
               Add songs
             </Button>
           )}
-          {mine && live && !room.closing && (
+          {mine && live && !session.closing && (
             <Button variant="secondary" onClick={() => void stop()}>
               <Square className="size-4" aria-hidden />
               Stop room
@@ -316,7 +316,7 @@ export function RoomPage() {
                   <span>{formatDuration(playing.durationSec)}</span>
                 </div>
               </div>
-              {mine && !room.closing && (
+              {mine && !session.closing && (
                 <IconButton
                   label="Skip this song"
                   icon={<SkipForward className="size-5" />}
@@ -331,12 +331,12 @@ export function RoomPage() {
           <RoomRequests
             title={mine ? 'Requests' : 'Your requests'}
             requests={mine ? waiting : myRequests}
-            onAccept={mine && !room.closing ? (r) => void accept(r) : undefined}
+            onAccept={mine && !session.closing ? (r) => void accept(r) : undefined}
             onRemove={drop}
           />
         )}
 
-        {!room.closing && (upcoming.length > 0 || live) && (
+        {!session.closing && (upcoming.length > 0 || live) && (
           <section aria-label="Up next">
             <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
               Up next
