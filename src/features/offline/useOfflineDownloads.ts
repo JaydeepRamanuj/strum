@@ -4,14 +4,14 @@ import { toast, useToastStore } from '@/components/toastStore';
 import { useAuth } from '@/features/auth/useAuth';
 import { usePlayerStore } from '@/features/player/playerStore';
 import { useOnlineStatus } from '@/features/pwa/useOnlineStatus';
-import { isDownloaded, useDownloadsStore } from './downloadsStore';
+import { countOf, downloadedSongs, isDownloaded, useDownloadsStore } from './downloadsStore';
 import { playDownloads } from './playDownloads';
 
 const PROMPT_MS = 12_000;
 
 /**
- * Loads this user's downloads, and when the connection drops offers to play them
- * (once per offline spell, and not if a downloaded song is already playing).
+ * Loads this user's downloads, and when the connection drops offers them
+ * (once per offline spell, and not if a downloaded song or episode is already playing).
  */
 export function useOfflineDownloads(): void {
   const { user } = useAuth();
@@ -38,12 +38,18 @@ export function useOfflineDownloads(): void {
     const player = usePlayerStore.getState();
     const current = player.queue[player.index];
     if (player.isPlaying && current && isDownloaded(current.id)) return;
+    const songs = downloadedSongs(useDownloadsStore.getState().entries).length;
+    const onlySongs = songs === count;
+    const saved = [songs > 0 && countOf(songs, 'song'), countOf(count - songs, 'episode')];
     toastId.current = toast.withAction(
-      `You're offline. Listen to your ${count} downloaded ${count === 1 ? 'song' : 'songs'}?`,
+      onlySongs
+        ? `You're offline. Listen to your ${count} downloaded ${count === 1 ? 'song' : 'songs'}?`
+        : `You're offline. You can still play ${saved.filter(Boolean).join(' and ')}.`,
       {
-        label: 'Listen',
+        label: onlySongs ? 'Listen' : 'Show',
         onClick: () => {
-          playDownloads();
+          // Which episode to play is for the user to pick.
+          if (onlySongs) playDownloads();
           navigate('/library?view=downloads');
         },
       },

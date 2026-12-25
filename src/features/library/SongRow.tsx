@@ -1,7 +1,5 @@
 import clsx from 'clsx';
 import {
-  CircleX,
-  Download,
   EllipsisVertical,
   Globe,
   ListEnd,
@@ -21,6 +19,7 @@ import { Menu, type MenuItem } from '@/components/Menu';
 import { MenuHeader } from '@/components/MenuHeader';
 import { DownloadMark } from '@/features/offline/DownloadMark';
 import { useDownloadsStore } from '@/features/offline/downloadsStore';
+import { useDownloadItem } from '@/features/offline/useDownloadItem';
 import { PlayingBars } from '@/features/player/PlayingBars';
 import { useOnlineStatus } from '@/features/pwa/useOnlineStatus';
 import { formatDuration } from '@/lib/formatters';
@@ -42,8 +41,9 @@ export interface SongRowProps {
   isPlaying: boolean;
   onToggleSelected: (id: string) => void;
   onPlay: () => void;
-  onPlayNext: () => void;
-  onAddToQueue: () => void;
+  /** Left out for podcast episodes, which play in the order of their podcast. */
+  onPlayNext?: () => void;
+  onAddToQueue?: () => void;
   /** Edit and delete are left out for songs the user doesn't own (Discover). */
   onEdit?: (song: Song) => void;
   onDelete?: (song: Song) => void;
@@ -57,6 +57,8 @@ export interface SongRowProps {
   onAddToPlaylist?: () => void;
   /** Adds "Remove from playlist" to the row menu (playlist page only). */
   onRemoveFromPlaylist?: () => void;
+  /** More items for the end of the row menu. */
+  moreItems?: MenuItem[];
   /** Shown before the cover, e.g. a drag handle on the playlist page. */
   dragHandle?: ReactNode;
   /** Length of the bar next to `trailing`, 0–1 (Trending). */
@@ -85,6 +87,7 @@ export function SongRow({
   share,
   onAddToPlaylist,
   onRemoveFromPlaylist,
+  moreItems = [],
   dragHandle,
   rank,
   rowRef,
@@ -96,7 +99,7 @@ export function SongRow({
   // The globe marks the user's own shared songs; Discover rows are all public, so it's skipped.
   const showPublicMark = song.isPublic && !song.owner;
   const downloaded = useDownloadsStore((s) => Boolean(s.entries[song.id]));
-  const downloading = useDownloadsStore((s) => s.progress[song.id] !== undefined);
+  const downloadItem = useDownloadItem(song.id, () => song);
 
   const onlyWide = 'hidden shrink-0 truncate pl-3 text-xs text-muted @min-[41rem]/main:block';
   // The album and who it is from move to columns of their own when the page is wide.
@@ -148,8 +151,10 @@ export function SongRow({
 
   const items: MenuItem[] = [
     { label: 'Play', icon: <Play />, onSelect: onPlay },
-    { label: 'Play next', icon: <ListEnd />, onSelect: onPlayNext },
-    { label: 'Add to queue', icon: <ListPlus />, onSelect: onAddToQueue },
+    ...(onPlayNext ? [{ label: 'Play next', icon: <ListEnd />, onSelect: onPlayNext }] : []),
+    ...(onAddToQueue
+      ? [{ label: 'Add to queue', icon: <ListPlus />, onSelect: onAddToQueue }]
+      : []),
     ...(onAddToPlaylist
       ? [{ label: 'Add to playlist', icon: <ListMusic />, onSelect: onAddToPlaylist }]
       : []),
@@ -163,20 +168,8 @@ export function SongRow({
             : { label: 'Make public', icon: <Globe />, separated: true, onSelect: onTogglePublic },
         ]
       : []),
-    downloaded
-      ? {
-          label: 'Remove download',
-          separated: !onTogglePublic,
-          icon: <CircleX />,
-          onSelect: () => void useDownloadsStore.getState().remove([song.id]),
-        }
-      : {
-          label: downloading ? 'Downloading…' : 'Download',
-          separated: !onTogglePublic,
-          icon: <Download />,
-          disabled: downloading,
-          onSelect: () => void useDownloadsStore.getState().download([song]),
-        },
+    { ...downloadItem, separated: !onTogglePublic },
+    ...moreItems,
     ...(onEdit ? [{ label: 'Edit info', icon: <Pencil />, onSelect: () => onEdit(song) }] : []),
     ...(onDelete
       ? [{ label: 'Delete', icon: <Trash2 />, danger: true, onSelect: () => onDelete(song) }]

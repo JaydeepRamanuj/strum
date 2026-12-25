@@ -10,10 +10,12 @@ import { usePlayerStore } from '@/features/player/playerStore';
 import { PlaylistCover } from '@/features/playlists/PlaylistCover';
 import { resolvePlaylistSongs } from '@/features/playlists/resolvePlaylistSongs';
 import { usePlaylists } from '@/features/playlists/usePlaylists';
+import { PodcastCover } from '@/features/podcasts/PodcastCover';
+import { useListenable } from '@/features/podcasts/usePodcasts';
 import { quickSearchItems, type QuickSearchItem } from './quickSearchItems';
 import { useQuickSearch } from './quickSearchStore';
 
-/** ⌘K / Ctrl K: play a song, open a playlist or go to a page by typing part of its name. */
+/** ⌘K / Ctrl K: play a song, open a playlist or podcast, or go to a page by typing part of its name. */
 export function QuickSearch() {
   const { open, show, hide } = useQuickSearch();
 
@@ -37,12 +39,13 @@ function QuickSearchDialog({ onClose }: { onClose: () => void }) {
   const { songs } = usePlayableSongs();
   const { playlists: own } = usePlaylists();
   const { playlists: shared } = usePublicPlaylists();
+  const podcasts = useListenable();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
   const items = useMemo(
-    () => quickSearchItems(query, songs, own, shared),
-    [query, songs, own, shared],
+    () => quickSearchItems(query, songs, own, shared, podcasts),
+    [query, songs, own, shared, podcasts],
   );
   const at = Math.min(selected, items.length - 1);
 
@@ -60,6 +63,8 @@ function QuickSearchDialog({ onClose }: { onClose: () => void }) {
         .playList(found, found.indexOf(item.song), { type: 'search', name: `Search “${query}”` });
     } else if (item.kind === 'search') {
       navigate(`/search?q=${encodeURIComponent(item.query)}`);
+    } else if (item.kind === 'podcast') {
+      navigate(`/podcast/${item.podcast.id}`);
     } else {
       navigate(item.to);
     }
@@ -100,6 +105,12 @@ function QuickSearchDialog({ onClose }: { onClose: () => void }) {
           ),
           title: item.name,
           note: 'Playlist',
+        };
+      case 'podcast':
+        return {
+          image: <PodcastCover podcast={item.podcast} small className="w-8.5" />,
+          title: item.podcast.title,
+          note: item.podcast.kind === 'series' ? 'Series' : 'Podcast episode',
         };
       case 'page':
         return { image: <item.icon className="size-4" aria-hidden />, title: item.label };

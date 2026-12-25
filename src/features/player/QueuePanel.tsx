@@ -14,11 +14,12 @@ import {
 } from '@dnd-kit/sortable';
 import { X } from 'lucide-react';
 import { useMemo } from 'react';
-import { Cover } from '@/components/Cover';
 import { textLinkClass } from '@/components/fieldStyles';
 import { IconButton } from '@/components/IconButton';
+import { episodeLine } from '@/features/podcasts/episodeSongs';
 import { QueueRow } from './QueueRow';
 import { usePlayerStore } from './playerStore';
+import { SongCover } from './SongCover';
 import { SongFacts } from './SongFacts';
 import { useQueuePanel } from './useQueuePanel';
 
@@ -51,6 +52,7 @@ export function QueuePanel() {
   if (!open) return null;
 
   const current = queue[index];
+  const podcast = current?.podcast;
 
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return;
@@ -86,12 +88,12 @@ export function QueuePanel() {
         <div className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto px-4 pb-4">
           {current && (
             <section aria-label="Now playing" className="flex items-center gap-3 py-2">
-              <Cover src={current.coverUrl} seed={current.id} className="size-11.5" />
+              <SongCover song={current} className="size-11.5" />
               <div className="min-w-0">
                 <p className="truncate font-medium text-accent">{current.title}</p>
                 <p className="truncate text-xs text-muted">
-                  {current.artist}
-                  {source && !inRoom ? ` · ${source.name}` : ''}
+                  {podcast ? episodeLine(current) : current.artist}
+                  {source && !inRoom && !podcast ? ` · ${source.name}` : ''}
                 </p>
               </div>
             </section>
@@ -99,8 +101,10 @@ export function QueuePanel() {
 
           <section aria-label="Next up">
             <div className={heading}>
-              <h3 className="font-medium tracking-normal">Next up</h3>
-              {upcoming.length > 0 && !inRoom && (
+              <h3 className="font-medium tracking-normal">
+                {podcast?.kind === 'series' ? 'Next parts' : 'Next up'}
+              </h3>
+              {upcoming.length > 0 && !inRoom && !podcast && (
                 <button type="button" className={textLinkClass} onClick={clearQueue}>
                   Clear
                 </button>
@@ -108,7 +112,13 @@ export function QueuePanel() {
             </div>
             {upcoming.length === 0 ? (
               <p className="py-1 text-muted">
-                {current ? 'Nothing queued after this song.' : 'Songs you play line up here.'}
+                {podcast
+                  ? podcast.kind === 'series'
+                    ? 'This is the last part.'
+                    : 'Playback stops after this episode.'
+                  : current
+                    ? 'Nothing queued after this song.'
+                    : 'Songs you play line up here.'}
               </p>
             ) : (
               <DndContext
@@ -126,7 +136,8 @@ export function QueuePanel() {
                         key={r.id}
                         id={r.id}
                         song={r.song}
-                        readOnly={inRoom}
+                        // The order of a series is its owner's, not the queue's.
+                        readOnly={inRoom || !!r.song.podcast}
                         onRemove={() => removeFromQueue(r.at)}
                       />
                     ))}
@@ -137,8 +148,10 @@ export function QueuePanel() {
           </section>
 
           {current && (
-            <section aria-label="This song">
-              <h3 className={`${heading} tracking-normal`}>This song</h3>
+            <section aria-label={podcast ? 'This episode' : 'This song'}>
+              <h3 className={`${heading} tracking-normal`}>
+                {podcast ? 'This episode' : 'This song'}
+              </h3>
               <SongFacts song={current} />
             </section>
           )}

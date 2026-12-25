@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/useAuth';
 import { useOnlineStatus } from '@/features/pwa/useOnlineStatus';
 import { useSongs } from '@/features/library/useSongs';
 import { AUDIO_EXTENSIONS } from './validateFile';
+import { UploadKind } from './UploadKind';
 import { UploadReviewRow } from './UploadReviewRow';
 import { useUploadStore, type UploadEdit } from './uploadStore';
 
@@ -77,6 +78,7 @@ export function UploadPage() {
         title="Upload"
         subtitle="Songs go to your library. Only you can see them until you make them public."
       />
+      <UploadKind value="songs" />
 
       <div className="px-4 pb-4.5 md:px-6">
         <div

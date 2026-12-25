@@ -13,6 +13,8 @@ A private music player for a small group of friends. Each user signs in, uploads
 
 Every user's library is **private by default**. The sharing features are **public songs** and **public playlists**: an owner can make a song public, and then every allowed user can find it in **Discover**, play it, queue it and add it to their own playlists. A public playlist can hold only public songs. Only the owner can edit, delete or unshare it, unless they let friends add songs to a playlist. Discover shows the owner's display name (never their email).
 
+Users can also upload **podcasts** to learn from: a series, whose parts are meant to be heard in order, or a single episode. They are private until shared, and kept apart from songs.
+
 Playlists can be made public too (see [phase-8-public-playlists-discover.md](phase-8-public-playlists-discover.md)); Discover lists public songs, playlists and artists. Other social features (likes, comments, friends' activity) are **out of scope**.
 
 ---
@@ -37,6 +39,8 @@ Playlists can be made public too (see [phase-8-public-playlists-discover.md](pha
 | [phase-12-collaborative-playlists.md](phase-12-collaborative-playlists.md) | Friends can add songs to a public playlist |
 | [phase-13-rooms.md](phase-13-rooms.md) | Rooms: listen together, with requests |
 | [phase-14-studio-redesign.md](phase-14-studio-redesign.md) | The Studio design on every page, with themes |
+| [phase-15-podcasts.md](phase-15-podcasts.md) | Podcasts: series in order and single episodes, with saved progress |
+| [phase-16-podcast-extras.md](phase-16-podcast-extras.md) | Podcasts: playback speed, offline downloads, search |
 | [design/](design/preview/README.md) | The approved prototype, and a way to run the app with sample data |
 
 Phases are sequential; each one ends with a working, testable app.
@@ -84,7 +88,7 @@ Phases are sequential; each one ends with a working, testable app.
 
 ## Data model (Firestore)
 
-All user data lives **under the user's own document**, which makes security rules trivial and keeps libraries private. The only exception is `publicSongs`, a top-level copy of the songs their owners chose to share.
+All user data lives **under the user's own document**, which makes security rules trivial and keeps libraries private. The exceptions are top-level copies of what owners chose to share (`publicSongs`, `publicPlaylists`, `publicPodcasts`), and rooms and Trending.
 
 ```
 allowedUsers/{email}                  ← added by you in the app/console, or by a friend redeeming an invite
@@ -185,6 +189,28 @@ rooms/{ownerUid}/requests/{uid}_{0-2} ← songs listeners asked for, at most thr
 rooms/{ownerUid}/listeners/{uid}      ← refreshed every 90 s while listening
   name: string, seenAt: timestamp
 
+users/{uid}/podcasts/{podcastId}
+  kind: 'series' | 'single'
+  title: string (1–100), description: string | null (≤ 500)
+  coverPublicId, coverUrl: string | null
+  episodes: Episode[]                 ← in listening order (1–100; a single has one), see src/types/podcast.ts
+  deletedEpisodes: Episode[]          ← deleted parts, each with its old `index`
+  isPublic: boolean                   ← shared in Discover; see publicPodcasts
+  deleted: boolean                    ← soft delete, as for songs
+  createdAt, updatedAt: timestamp
+
+publicPodcasts/{podcastId}            ← same id as the owner's podcast
+  ownerUid: string                    ← only this user can write or delete it
+  ownerName: string                   ← owner's display name when shared, ≤ 100
+  kind, title, description, coverPublicId, coverUrl, episodes   ← always equal to the private one (the rules check this)
+  sharedAt: timestamp                 ← Discover sorts by it
+  updatedAt: timestamp
+
+users/{uid}/podcastProgress/{podcastId}   ← how far the user is; podcastId may be a friend's
+  lastEpisodeId: string | null        ← what "Continue" starts from
+  episodes: { [episodeId]: { positionSec, done } }
+  updatedAt: timestamp                ← "Continue listening" sorts by it
+
 users/{uid}/folders/{folderId}
   name: string
   parentId: string | null             ← allows nested folders
@@ -207,6 +233,8 @@ users/{uid}/folders/{folderId}
 **Collaborative playlists.** The owner of a public playlist can let friends add songs. A friend then writes the owner's private playlist and the public copy in one batch; the rules only let them add one public song at a time under their own uid, or remove one they added. See [phase-12-collaborative-playlists.md](phase-12-collaborative-playlists.md).
 
 **Rooms.** A room stores its queue and the server time at which the first song started. Every app works out the current song and position from that, so listeners stay together without the owner's app sending anything, and the queue plays on if the owner closes it. Only the owner can change the room; listeners send requests. When the owner stops a room, only the current song is left in the queue; when that ends, the room is closed. Until then the owner can restart it. See [phase-13-rooms.md](phase-13-rooms.md).
+
+**Podcasts.** All episodes of a podcast are in one document, so order, sharing and edits change in one write, together with the public copy. Podcasts aren't songs: they never appear in the library, Trending, Top songs, playlists or rooms, and the duplicate check doesn't apply. Progress is private and saved every 15 s while listening. The playback speed and downloads are kept on the device only. Downloaded copies stay playable after a podcast is deleted or made private, as for songs. See [phase-15-podcasts.md](phase-15-podcasts.md) and [phase-16-podcast-extras.md](phase-16-podcast-extras.md).
 
 **Pinned playlists.** Pinning a friend's public playlist adds its id to `users/{uid}.pinnedPlaylists`. It is a link, not a copy, so it follows the owner's changes and is hidden while the playlist isn't shared.
 
@@ -255,7 +283,8 @@ strum/
 │  │  ├─ folders/              ← folder tree, folder CRUD
 │  │  ├─ discover/             ← public songs: Discover page, publicSongs reader, helpers
 │  │  ├─ pwa/                  ← install prompt, update toast, offline banner
-│  │  ├─ offline/              ← downloads: audio cache, downloads store, Downloads page, offline prompt
+│  │  ├─ offline/              ← downloads of songs and episodes: audio cache, downloads store, Library's Downloads view, offline prompt
+│  │  ├─ podcasts/             ← series and episodes: pages, upload, progress, playing
 │  │  ├─ rooms/                ← listening rooms: timeline, session (follows a room), list and room page
 │  │  ├─ settings/             ← account and storage, deleted files; admin duplicate check
 │  │  ├─ stats/                ← play counting and the Trending page (everyone, my top songs, recently played)
@@ -299,5 +328,6 @@ Security rules live in `firestore.rules`; publish them by pasting the file into 
 
 - Cloud Function for real Cloudinary deletion
 - Lyrics
+- Podcasts: transcripts, quizzes, outside feeds; downloading new parts of a series by itself
 - Native iOS/Android wrapper via Capacitor
 - Social features beyond public songs and public playlists (likes, comments, activity)

@@ -38,6 +38,19 @@ vi.mock('@/features/discover/pinApi', () => ({
   },
 }));
 
+// Podcasts: none yet.
+vi.mock('@/features/podcasts/podcastApi', () => {
+  const none = (value: unknown) => (onNext: (value: unknown) => void) => {
+    onNext(value);
+    return () => undefined;
+  };
+  return {
+    subscribePodcasts: (_uid: string, onNext: (v: unknown) => void) => none([])(onNext),
+    subscribePublicPodcasts: none([]),
+    subscribeProgress: (_uid: string, onNext: (v: unknown) => void) => none({})(onNext),
+  };
+});
+
 // Rooms: none yet, and the clock is never compared with a server.
 vi.mock('@/features/rooms/clockApi', () => ({
   writeClock: () => Promise.reject(new Error('offline')),
@@ -173,6 +186,8 @@ describe('app shell (signed in)', () => {
     ['/search', 'Search'],
     ['/discover', 'Discover'],
     ['/rooms', 'Rooms'],
+    ['/podcasts', 'Podcasts'],
+    ['/podcasts/upload', 'Upload'],
     ['/trending', 'Trending'],
     ['/top', 'Trending'],
     ['/playlist/p1', 'Road trip'],
@@ -210,6 +225,13 @@ describe('app shell (signed in)', () => {
     ).toBeInTheDocument();
   });
 
+  it('says so when a podcast is gone', async () => {
+    renderAt('/podcast/nope');
+    expect(
+      await screen.findByRole('heading', { name: "This podcast isn't here any more" }),
+    ).toBeInTheDocument();
+  });
+
   it('says so when a room is gone', async () => {
     renderAt('/rooms/nope');
     expect(
@@ -243,12 +265,12 @@ describe('app shell (signed in)', () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const { unmount } = renderAt('/');
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
-    expect(screen.queryByText(/These songs still play/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/These still play/)).not.toBeInTheDocument();
     unmount();
 
-    useDownloadsStore.setState({ entries: { s1: {} as DownloadEntry } });
+    useDownloadsStore.setState({ entries: { s1: { song: { id: 's1' } } as DownloadEntry } });
     renderAt('/');
-    expect(await screen.findByText(/These songs still play/)).toBeInTheDocument();
+    expect(await screen.findByText(/These still play/)).toBeInTheDocument();
     useDownloadsStore.setState({ entries: {} });
     onLine.mockRestore();
   });

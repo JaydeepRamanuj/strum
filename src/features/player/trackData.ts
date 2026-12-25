@@ -14,6 +14,8 @@ export interface Track {
   url: string;
   /** The bytes are MP3, so they can be joined into one continuous stream. */
   mp3: boolean;
+  /** Let the browser fetch the file as it plays instead of downloading it all (podcast episodes). */
+  progressive?: boolean;
 }
 
 /** Grows like an array list; `bytes.subarray(0, length)` is what has arrived. */

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useToastStore } from '@/components/toastStore';
+import { episodeSongs } from '@/features/podcasts/episodeSongs';
+import { episode, series } from '@/test/podcastFixtures';
 import type { Song } from '@/types/song';
 
 const cache = vi.hoisted(() => ({
   stored: new Map<string, number>(),
   fail: new Set<string>(),
+  urls: [] as string[],
 }));
 
 vi.mock('./audioCache', () => ({
@@ -13,10 +16,11 @@ vi.mock('./audioCache', () => ({
   saveAudio: async (
     uid: string,
     id: string,
-    _url: string,
+    url: string,
     opts: { onProgress?: (p: number) => void },
   ) => {
     if (cache.fail.has(id)) throw new Error('network');
+    cache.urls.push(url);
     opts.onProgress?.(0.5);
     cache.stored.set(`${uid}/${id}`, 1000);
     return 1000;
@@ -32,10 +36,14 @@ vi.mock('./audioCache', () => ({
     ),
 }));
 
-vi.mock('@/config/cloudinary', () => ({ streamUrl: (id: string) => `https://stream/${id}` }));
+vi.mock('@/config/cloudinary', () => ({
+  streamUrl: (id: string) => `https://stream/${id}`,
+  streamIsMp3: () => true,
+}));
 
 import {
   downloadedBytes,
+  downloadedPodcasts,
   downloadedSongs,
   isDownloaded,
   loadEntries,
@@ -100,6 +108,43 @@ describe('download', () => {
     useToastStore.setState({ toasts: [] });
     await store().download([song('a')]);
     expect(messages()).toEqual(['Already downloaded.']);
+  });
+});
+
+describe('episodes', () => {
+  it('saves the file that would be streamed', async () => {
+    cache.urls.length = 0;
+    const files = series([], {
+      episodes: [
+        episode('m'),
+        episode('n', { format: 'm4a', audioUrl: 'https://original/n.m4a' }),
+        episode('w', { format: 'wav' }),
+      ],
+    });
+    await store().download(episodeSongs(files));
+    expect(cache.urls).toEqual([
+      files.episodes[0].audioUrl,
+      'https://original/n.m4a',
+      'https://stream/pid/w',
+    ]);
+    expect(messages()).toEqual(['Downloading 3 episodes…', 'Downloaded 3 episodes']);
+  });
+
+  it('are listed by podcast, in order, and apart from the songs', async () => {
+    const [a, b, c] = episodeSongs(series(['a', 'b', 'c']));
+    await store().download([song('s'), c, a]);
+    await store().download([b]);
+    const { entries } = store();
+    expect(downloadedSongs(entries).map((s) => s.id)).toEqual(['s']);
+    expect(downloadedPodcasts(entries).map((g) => g.map((s) => s.id))).toEqual([['a', 'b', 'c']]);
+  });
+
+  it('follow the podcast when it is renamed and reordered, also after a reload', async () => {
+    await store().download(episodeSongs(series(['a', 'b'])));
+    store().refreshInfo(episodeSongs(series(['b', 'a'], { title: 'New name' })));
+    const saved = loadEntries('u1');
+    expect(saved.b.song.podcast).toMatchObject({ title: 'New name', part: 1 });
+    expect(downloadedPodcasts(saved)[0].map((s) => s.id)).toEqual(['b', 'a']);
   });
 });
 

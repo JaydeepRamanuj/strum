@@ -18,6 +18,7 @@ import { LIBRARY_SOURCE, usePlayerStore } from '@/features/player/playerStore';
 import { PlaylistCard } from '@/features/playlists/PlaylistCard';
 import { resolvePlaylistSongs } from '@/features/playlists/resolvePlaylistSongs';
 import { usePlaylists } from '@/features/playlists/usePlaylists';
+import { HomePodcasts } from '@/features/podcasts/HomePodcasts';
 import { useOnlineStatus } from '@/features/pwa/useOnlineStatus';
 import { LiveRoomStrip } from '@/features/rooms/LiveRoomStrip';
 import { useLiveRooms } from '@/features/rooms/useLiveRooms';
@@ -113,15 +114,15 @@ export function HomePage() {
           <Download className="size-4.5 shrink-0 text-accent" aria-hidden />
           <p className="min-w-0 flex-1">
             <span className="block font-medium">Downloads</span>
-            <span className="block text-xs text-muted">
-              You're offline. These songs still play.
-            </span>
+            <span className="block text-xs text-muted">You're offline. These still play.</span>
           </p>
           <Link to="/library?view=downloads" className={buttonClass('secondary', 'sm')}>
             Open
           </Link>
         </div>
       )}
+
+      <HomePodcasts />
 
       {empty ? (
         <EmptyState

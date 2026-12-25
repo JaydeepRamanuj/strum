@@ -7,7 +7,7 @@ Read this file fully before doing anything in this repository.
 **Strum** is a private music player for a small group of friends. Users sign in with Google, upload their own songs, organise them into playlists and folders, and play them in the browser (installable PWA).
 
 - **No backend server.** The client talks directly to Firebase (Auth, Firestore, Hosting) and Cloudinary (audio + cover storage/streaming).
-- **Private by default.** Every user's library lives under `users/{uid}/...`. The only sharing is **public songs** and **public playlists**: an owner can share a song, which is mirrored to top-level `publicSongs/{songId}` and shown to all allowed users in **Discover** (see `docs/README.md` → Data model). Only one copy of a song can be public (`publicKeys`). An owner can let friends add songs to a public playlist (phase 12). **Rooms** (phase 13) let friends listen together: `rooms/{ownerUid}`. No other social features (likes, comments, activity).
+- **Private by default.** Every user's library lives under `users/{uid}/...`. The only sharing is **public songs** and **public playlists**: an owner can share a song, which is mirrored to top-level `publicSongs/{songId}` and shown to all allowed users in **Discover** (see `docs/README.md` → Data model). Only one copy of a song can be public (`publicKeys`). An owner can let friends add songs to a public playlist (phase 12). **Rooms** (phase 13) let friends listen together: `rooms/{ownerUid}`. **Podcasts** (phase 15) are series and single episodes to learn from, kept apart from songs; a shared one is mirrored to `publicPodcasts/{id}`. No other social features (likes, comments, activity).
 - Stack: Vite + React + TypeScript, Tailwind, React Router, Zustand, `music-metadata`, `@dnd-kit`, `vite-plugin-pwa`, Vitest.
 
 ## Where things are
@@ -35,7 +35,7 @@ Read this file fully before doing anything in this repository.
 - **Never** commit `.env.local` or any `.env` file other than `.env.example`.
 - **Never** add a backend server. The only server-side code allowed is an *optional, explicitly requested* Firebase Cloud Function (see phase 5 "after launch").
 - **Never** read `process.env` in client code; use `import.meta.env` via `src/config/env.ts`.
-- Keep user data under `users/{uid}/…` (the exceptions are `rooms`, `trendingDays`, `publicSongs` with its `publicKeys` claim, and `publicPlaylists`; the last three must stay in step with the owner's private song or playlist — write them in one batch). Any data-model change must be reflected in `docs/README.md` **and** `firestore.rules` in the same commit.
+- Keep user data under `users/{uid}/…` (the exceptions are `rooms`, `trendingDays`, `publicSongs` with its `publicKeys` claim, `publicPlaylists` and `publicPodcasts`; the last four must stay in step with the owner's private song, playlist or podcast — write them in one batch). Any data-model change must be reflected in `docs/README.md` **and** `firestore.rules` in the same commit.
 - Every Firestore write path must be allowed by `firestore.rules`; every rules change must list a manual check for the owner in the handoff (there are no automated rules tests — see below).
 - **No Firebase CLI, emulators or Admin SDK** (owner decision, Phase 1). The client SDK talks to Firebase directly; the owner publishes rules and manages `allowedUsers` in the Firebase console. Don't install `firebase-tools`, `firebase-admin` or `@firebase/rules-unit-testing`.
 - Don't skip git hooks or force-push.
@@ -51,6 +51,7 @@ Read this file fully before doing anything in this repository.
 - The `<audio>` element lives in `src/features/player/audioEngine.ts`, outside React. Don't create other `Audio` instances for playback.
 - Tailwind for styling; no CSS-in-JS. Mobile-first; test at 375px width, and check that nothing scrolls sideways at 320px.
 - Colours come only from the tokens in `src/index.css` (`bg`, `surface`, `border`, `fg`, `muted`, `accent`, `accent-fg`, `tint`, `hover`, `selected`, `danger`), never raw Tailwind colours, so every palette works, light ones too. Palettes are in `src/features/theme/palettes.ts`. The design rules are in `docs/phase-14-studio-redesign.md`.
+- Podcasts are read from `usePodcastStore`, and changed only through `src/features/podcasts/`. An episode in the player's queue is a `Song` with `podcast` set (`episodeSongs.ts`); anything about music only (Trending, Top songs, shuffle, repeat) must skip those. The downloads store holds both: `downloadedSongs` gives the songs, `downloadedPodcasts` the episodes. Which file a song or episode plays from, streamed or downloaded, is decided in `src/features/player/songSource.ts`.
 - Lists of songs use `SongList` with `SongRow` (`src/features/library/`). Menus, selects and dialogs use `Menu`, `Select` and `Modal` (`src/components/`), which become sheets on phones.
 - Size things inside a page by the page area, not the window: `@min-[41rem]/main:` rather than `md:`. The sidebar and queue take their share of the window.
 - To look at pages without an account, run the preview in `docs/design/preview/`.

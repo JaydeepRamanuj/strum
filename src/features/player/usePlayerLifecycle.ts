@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useAuth } from '@/features/auth/useAuth';
 import { usePlayableSongs } from '@/features/discover/usePublicSongs';
+import { episodeSongs } from '@/features/podcasts/episodeSongs';
+import { listenable, usePodcastStore } from '@/features/podcasts/podcastStore';
+import { resumeAt } from '@/features/podcasts/progress';
 import type { Song } from '@/types/song';
 import { loadLastQueue, saveLastQueue } from './playerApi';
 import { loadLocalQueue, saveLocalQueue, type QueueSnapshot } from './playerPersistence';
@@ -12,7 +15,7 @@ const SAVE_INTERVAL_MS = 10_000;
 let lastSavedKey = '';
 
 /**
- * Maps saved song ids onto the live library (own songs plus friends' public songs), so songs
+ * Maps saved song ids onto the live library (own songs, friends' public songs, podcasts), so songs
  * deleted or made private since the save are dropped
  * and the saved song is still the one selected.
  */
@@ -31,7 +34,11 @@ function resolveSnapshot(
     0,
     kept.findIndex((s) => s.id === wantedId),
   );
-  return { songs: kept, index: newIndex, positionSec, source };
+  // An episode's own progress may be newer: it could have been heard on another device since.
+  const current = kept[newIndex];
+  const progress = usePodcastStore.getState().progress?.[current.podcast?.id ?? ''];
+  const startAt = progress?.episodes[current.id] ? resumeAt(current, progress) : positionSec;
+  return { songs: kept, index: newIndex, positionSec: startAt, source };
 }
 
 /** Restores the last queue once per session: this device first, then the cross-device copy. */
@@ -84,13 +91,18 @@ export function usePlayerLifecycle(): void {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
   // Friends' public songs can be in the queue too (Discover, shared playlist songs).
-  const { songs, loading } = usePlayableSongs();
+  const { songs, loading: songsLoading } = usePlayableSongs();
+  const podcastsLoading = usePodcastStore(
+    (s) => s.own === null || s.shared === null || s.progress === null,
+  );
+  const loading = songsLoading || podcastsLoading;
   const restored = useRef(false);
 
   useEffect(() => {
     if (!uid || loading || restored.current) return;
     restored.current = true;
-    void restoreQueue(uid, songs);
+    const episodes = listenable(usePodcastStore.getState()).flatMap(episodeSongs);
+    void restoreQueue(uid, [...songs, ...episodes]);
   }, [uid, loading, songs]);
 
   useEffect(() => {

@@ -14,11 +14,15 @@ import { SongRow } from '@/features/library/SongRow';
 import { useSongs } from '@/features/library/useSongs';
 import { usePlaylists } from '@/features/playlists/usePlaylists';
 import { PlaylistCover } from '@/features/playlists/PlaylistCover';
+import { PodcastCover } from '@/features/podcasts/PodcastCover';
+import { podcastSize } from '@/features/podcasts/progress';
+import { useListenable } from '@/features/podcasts/usePodcasts';
 import { usePlayerStore } from '@/features/player/playerStore';
 import { resolvePlaylistSongs } from '@/features/playlists/resolvePlaylistSongs';
 import { normalizeText } from '@/lib/keywords';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import type { Song } from '@/types/song';
+import { podcastHits } from './podcastHits';
 import { clearRecentSearches, loadRecentSearches, rememberSearch } from './recentSearches';
 import { buildSearchIndex, runSearch } from './searchEngine';
 
@@ -60,6 +64,8 @@ export function SearchPage() {
 
   const index = useMemo(() => buildSearchIndex(library), [library]);
   const results = useMemo(() => runSearch(index, playlists, query), [index, playlists, query]);
+  const allPodcasts = useListenable();
+  const podcasts = useMemo(() => podcastHits(allPodcasts, query), [allPodcasts, query]);
   const source = { type: 'search' as const, name: `Search “${query}”` };
 
   const remember = (text: string) => setRecent((prev) => rememberSearch(prev, text));
@@ -161,7 +167,8 @@ export function SearchPage() {
     results.songs.length === 0 &&
     results.artists.length === 0 &&
     results.albums.length === 0 &&
-    results.playlists.length === 0;
+    results.playlists.length === 0 &&
+    podcasts.length === 0;
 
   const line =
     'flex min-h-14 w-full items-center gap-3 border-b border-border px-4 py-2 text-left hover:bg-hover md:px-6';
@@ -180,10 +187,10 @@ export function SearchPage() {
       <form onSubmit={submit} role="search" className="px-4 pb-3 md:px-6">
         <SearchField
           large
-          label="Search songs, artists, albums and playlists"
+          label="Search songs, artists, albums, playlists and podcasts"
           value={input}
           onChange={setInput}
-          placeholder="Songs, artists, albums, playlists"
+          placeholder="Songs, artists, playlists, podcasts"
         />
       </form>
 
@@ -221,7 +228,7 @@ export function SearchPage() {
           <EmptyState
             icon={<Search />}
             title="Search your library"
-            description="Find songs, artists, albums and playlists."
+            description="Find songs, artists, albums, playlists and podcasts."
           />
         ))}
 
@@ -314,6 +321,29 @@ export function SearchPage() {
                         className="size-9.5"
                       />
                       {text(playlist.name, songCount(playlist.songIds.length))}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {podcasts.length > 0 && (
+            <section>
+              <SectionHeading>Podcasts</SectionHeading>
+              <ul className={lines}>
+                {podcasts.slice(0, GROUP_LIMIT).map((podcast) => (
+                  <li key={podcast.id}>
+                    <Link
+                      to={`/podcast/${podcast.id}`}
+                      onClick={() => remember(query)}
+                      className={line}
+                    >
+                      <PodcastCover podcast={podcast} small className="w-9.5" />
+                      {text(
+                        podcast.title,
+                        `${podcast.owner?.name ?? 'You'}, ${podcastSize(podcast)}`,
+                      )}
                     </Link>
                   </li>
                 ))}

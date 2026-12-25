@@ -26,6 +26,12 @@ const FolderPage = named(() => import('@/features/folders/FolderPage'), 'FolderP
 const LibraryPage = named(() => import('@/features/library/LibraryPage'), 'LibraryPage');
 const NowPlayingPage = named(() => import('@/features/player/NowPlayingPage'), 'NowPlayingPage');
 const PlaylistPage = named(() => import('@/features/playlists/PlaylistPage'), 'PlaylistPage');
+const PodcastPage = named(() => import('@/features/podcasts/PodcastPage'), 'PodcastPage');
+const PodcastsPage = named(() => import('@/features/podcasts/PodcastsPage'), 'PodcastsPage');
+const PodcastUploadPage = named(
+  () => import('@/features/podcasts/PodcastUploadPage'),
+  'PodcastUploadPage',
+);
 const RoomPage = named(() => import('@/features/rooms/RoomPage'), 'RoomPage');
 const RoomsPage = named(() => import('@/features/rooms/RoomsPage'), 'RoomsPage');
 const SearchPage = named(() => import('@/features/search/SearchPage'), 'SearchPage');
@@ -50,6 +56,9 @@ export function AppRoutes() {
             <Route path="discover/artist/:key" element={<DiscoverArtistPage />} />
             <Route path="trending" element={<TrendingPage />} />
             <Route path="top" element={<Navigate to="/trending?tab=mine" replace />} />
+            <Route path="podcasts" element={<PodcastsPage />} />
+            <Route path="podcasts/upload" element={<PodcastUploadPage />} />
+            <Route path="podcast/:id" element={<PodcastPage />} />
             <Route path="rooms" element={<RoomsPage />} />
             <Route path="rooms/:id" element={<RoomPage />} />
             <Route path="downloads" element={<Navigate to="/library?view=downloads" replace />} />

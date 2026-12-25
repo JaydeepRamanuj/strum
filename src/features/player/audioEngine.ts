@@ -6,7 +6,8 @@
  * - continuous stream (mseStream.ts): MP3 songs are joined into one stream, so the element never
  *   stops between songs. Used where Media Source Extensions can play MP3 (Android, desktop).
  * - one file per song: the element's `src` changes at each song; the next song is preloaded into
- *   memory so the switch needs no network. Used elsewhere (iPhone) and for non-MP3 originals.
+ *   memory so the switch needs no network. Used elsewhere (iPhone), for non-MP3 originals and for
+ *   podcast episodes, which are long and often resumed part-way: the browser fetches only what it needs.
  * Either way, moving into the next song without a reload is reported as `advanced`.
  */
 
@@ -81,7 +82,7 @@ class AudioEngine {
     this.pendingStart = startAt;
     this.loadingSource = true;
     this.quietPause = false;
-    const useStream = track.mp3 && mseSupported();
+    const useStream = track.mp3 && !track.progressive && mseSupported();
 
     const data = useStream ? (this.stream?.completeData(track.id) ?? null) : null;
     let localUrl: string | null = null;
@@ -206,6 +207,13 @@ class AudioEngine {
 
   setMuted(muted: boolean): void {
     this.el().muted = muted;
+  }
+
+  /** Playback speed. Also the default, which the element goes back to whenever it loads a source. */
+  setRate(rate: number): void {
+    const el = this.el();
+    el.defaultPlaybackRate = rate;
+    el.playbackRate = rate;
   }
 
   private emit(event: EngineEvent): void {

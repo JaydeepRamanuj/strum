@@ -100,6 +100,24 @@ service cloud.firestore {
         && (resource == null || resource.data.ownerUid == request.auth.uid);
     }
 
+    // Discover: a public copy of a podcast its owner shared (docs/phase-15-podcasts.md). Any friend can
+    // read it. The owner writes it, and only while their own podcast (same id) is public and not deleted
+    // after the same batch and has the same content, so the two can't differ.
+    match /publicPodcasts/{podcastId} {
+      allow read: if isFriend();
+      allow create, update: if isFriend()
+        && request.resource.data.ownerUid == request.auth.uid
+        && (resource == null || resource.data.ownerUid == request.auth.uid)
+        && request.resource.data.ownerName is string
+        && request.resource.data.ownerName.size() > 0 && request.resource.data.ownerName.size() <= 100
+        && request.resource.data.sharedAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && validPodcast(request.resource.data)
+        && podcastMatches(request.auth.uid, podcastId, request.resource.data);
+      allow delete: if isFriend()
+        && (resource == null || resource.data.ownerUid == request.auth.uid);
+    }
+
     // One claim per normalised title+artist (the id is the key, see src/lib/songKey.ts). Creating
     // one fails if it already exists, which is what stops a second copy of a song from going
     // public, even if two people try at once. A claim must point at the public song that holds it
@@ -187,6 +205,20 @@ service cloud.firestore {
         allow update: if isMe(uid)
           && validPlayStat(request.resource.data)
           && request.resource.data.count == resource.data.count + 1;
+      }
+      match /podcasts/{podcastId} {
+        allow read, delete: if isMe(uid);
+        allow create, update: if isMe(uid)
+          && validPodcast(request.resource.data)
+          && request.resource.data.isPublic is bool
+          && request.resource.data.deleted is bool
+          && request.resource.data.deletedEpisodes is list
+          && request.resource.data.deletedEpisodes.size() <= 200;
+      }
+      // How far this user is in a podcast (theirs or a friend's). Only they see it.
+      match /podcastProgress/{podcastId} {
+        allow read, delete: if isMe(uid);
+        allow create, update: if isMe(uid) && validPodcastProgress(request.resource.data);
       }
       match /folders/{folderId} {
         allow read, delete: if isMe(uid);
@@ -307,6 +339,37 @@ service cloud.firestore {
             && after.songIds == before.songIds.removeAll([id])
             && !(id in isBy))
         );
+    }
+    // Rules can't look at each episode in the list; the app only plays Cloudinary addresses.
+    function validPodcast(d) {
+      return d.kind in ['series', 'single']
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 100
+        && (d.description == null || (d.description is string && d.description.size() <= 500))
+        && (d.coverPublicId == null || d.coverPublicId is string)
+        && (d.coverUrl == null
+          || (d.coverUrl is string && d.coverUrl.matches('https://res\\.cloudinary\\.com/.*')))
+        && d.episodes is list && d.episodes.size() > 0 && d.episodes.size() <= 100
+        && (d.kind == 'series' || d.episodes.size() == 1);
+    }
+    // `uid`'s podcast with this id, as it will be after this write/batch, is shared and has the same
+    // content as the public copy `d`.
+    function podcastMatches(uid, podcastId, d) {
+      let path = /databases/$(database)/documents/users/$(uid)/podcasts/$(podcastId);
+      return existsAfter(path)
+        && getAfter(path).data.isPublic == true
+        && getAfter(path).data.deleted == false
+        && getAfter(path).data.kind == d.kind
+        && getAfter(path).data.title == d.title
+        && getAfter(path).data.description == d.description
+        && getAfter(path).data.coverPublicId == d.coverPublicId
+        && getAfter(path).data.coverUrl == d.coverUrl
+        && getAfter(path).data.episodes == d.episodes;
+    }
+    function validPodcastProgress(d) {
+      return d.keys().hasOnly(['lastEpisodeId', 'episodes', 'updatedAt'])
+        && (d.lastEpisodeId == null || d.lastEpisodeId is string)
+        && d.episodes is map && d.episodes.size() <= 300
+        && d.updatedAt == request.time;
     }
     function validPlayStat(d) {
       return d.count is int && d.count >= 1

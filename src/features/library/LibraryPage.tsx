@@ -5,6 +5,7 @@ import {
   Library,
   ListPlus,
   Lock,
+  Plus,
   Trash2,
   Upload,
   X,
@@ -24,6 +25,7 @@ import { NewItemMenu } from '@/features/folders/NewItemMenu';
 import { DownloadsList } from '@/features/offline/DownloadsList';
 import { useDownloadsStore } from '@/features/offline/downloadsStore';
 import { LIBRARY_SOURCE, usePlayerStore } from '@/features/player/playerStore';
+import { LibraryPodcasts } from '@/features/podcasts/LibraryPodcasts';
 import { UploadBadge } from '@/features/upload/UploadBadge';
 import { useSongActions } from './useSongActions';
 import { useDeleteSongs } from './useDeleteSongs';
@@ -33,15 +35,16 @@ import { SongRow } from './SongRow';
 import { filterSongs, SONG_SORT_LABELS, sortSongs, type SongSort } from './sortSongs';
 import { useSongs } from './useSongs';
 
-type LibraryView = 'songs' | 'playlists' | 'downloads';
+type LibraryView = 'songs' | 'playlists' | 'podcasts' | 'downloads';
 
 const VIEWS: { id: LibraryView; label: string }[] = [
   { id: 'songs', label: 'Songs' },
   { id: 'playlists', label: 'Playlists' },
+  { id: 'podcasts', label: 'Podcasts' },
   { id: 'downloads', label: 'Downloads' },
 ];
 
-const isView = (v: string | null): v is LibraryView => v === 'playlists' || v === 'downloads';
+const isView = (v: string | null): v is LibraryView => VIEWS.some((view) => view.id === v);
 
 export function LibraryPage() {
   const { songs, loading, error } = useSongs();
@@ -107,17 +110,21 @@ export function LibraryPage() {
       <PageHeader
         title="Library"
         subtitle={
-          view === 'songs'
-            ? subtitle
-            : view === 'playlists'
-              ? 'Playlists and folders'
-              : 'Saved on this device'
+          {
+            songs: subtitle,
+            playlists: 'Playlists and folders',
+            podcasts: 'Series and episodes you uploaded',
+            downloads: 'Saved on this device',
+          }[view]
         }
         actions={
           <>
-            <Button variant="secondary" onClick={() => navigate('/upload')}>
-              <Upload aria-hidden />
-              Upload
+            <Button
+              variant="secondary"
+              onClick={() => navigate(view === 'podcasts' ? '/podcasts/upload' : '/upload')}
+            >
+              {view === 'podcasts' ? <Plus aria-hidden /> : <Upload aria-hidden />}
+              {view === 'podcasts' ? 'New podcast' : 'Upload'}
               <UploadBadge />
             </Button>
             {view === 'songs' && songs.length > 0 && (
@@ -144,6 +151,8 @@ export function LibraryPage() {
           <FolderContents folderId={null} />
         </>
       )}
+
+      {view === 'podcasts' && <LibraryPodcasts />}
 
       {view === 'downloads' && <DownloadsList />}
 

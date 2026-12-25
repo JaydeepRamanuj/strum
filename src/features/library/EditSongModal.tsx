@@ -3,6 +3,7 @@ import { Button } from '@/components/Button';
 import { Cover } from '@/components/Cover';
 import { inputClass, labelClass, textLinkClass } from '@/components/fieldStyles';
 import { Modal } from '@/components/Modal';
+import { SwitchField } from '@/components/SwitchField';
 import { toast } from '@/components/toastStore';
 import { uploadToCloudinary } from '@/features/upload/cloudinaryUpload';
 import { useAuth } from '@/features/auth/useAuth';
@@ -154,26 +155,12 @@ export function EditSongModal({ song, onClose }: EditSongModalProps) {
             You're editing this as an admin. The change also shows in {song.owner?.name}'s library.
           </p>
         ) : (
-          <label className="flex cursor-pointer items-center gap-3 rounded-[9px] border border-border px-3 py-2.5">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={isPublic}
-              onChange={(e) => setIsPublic(e.target.checked)}
-              className="peer sr-only"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium">Public</span>
-              <span className="block text-xs text-muted">
-                Friends on Strum can find and play it in Discover, and add it to their playlists.
-                They see your name, not your email.
-              </span>
-            </span>
-            <span
-              aria-hidden
-              className="relative h-[25px] w-10.5 shrink-0 rounded-lg bg-border outline-2 outline-offset-2 outline-transparent transition-colors peer-checked:bg-accent peer-focus-visible:outline-accent after:absolute after:top-[3px] after:left-[3px] after:size-[19px] after:rounded-[5px] after:bg-fg after:transition-transform peer-checked:after:translate-x-[17px] peer-checked:after:bg-accent-fg"
-            />
-          </label>
+          <SwitchField
+            label="Public"
+            description="Friends on Strum can find and play it in Discover, and add it to their playlists. They see your name, not your email."
+            checked={isPublic}
+            onChange={setIsPublic}
+          />
         )}
 
         {error && (

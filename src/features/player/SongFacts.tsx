@@ -20,9 +20,10 @@ export function SongFacts({ song }: { song: Song }) {
 
   return (
     <dl className="border-t border-border">
+      {song.podcast?.kind === 'series' && row('From', song.podcast.title)}
       {row(friend ? 'Shared by' : 'Uploaded by', friend ?? 'You')}
       {/* Only plays of public songs are counted together (Trending). */}
-      {(song.isPublic || friend) && row('Plays this week', playsOf(song.id))}
+      {(song.isPublic || friend) && !song.podcast && row('Plays this week', playsOf(song.id))}
       {row('File', file.filter(Boolean).join(', '))}
     </dl>
   );

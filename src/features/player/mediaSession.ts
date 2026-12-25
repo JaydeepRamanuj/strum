@@ -52,6 +52,7 @@ export function updateMediaSession(
   playing: boolean,
   positionSec: number,
   durationSec: number,
+  playbackRate: number,
 ): void {
   const ms = session();
   if (!ms) return;
@@ -81,7 +82,7 @@ export function updateMediaSession(
     try {
       ms.setPositionState({
         duration: durationSec,
-        playbackRate: 1,
+        playbackRate,
         position: Math.min(Math.max(0, positionSec), durationSec),
       });
     } catch {
