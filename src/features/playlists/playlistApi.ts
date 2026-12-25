@@ -3,6 +3,7 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  deleteField,
   doc,
   getDoc,
   onSnapshot,
@@ -37,6 +38,8 @@ export function toPlaylist(id: string, data: DocumentData): Playlist {
     folderId: data.folderId ?? null,
     songIds: Array.isArray(data.songIds) ? data.songIds : [],
     isPublic: data.isPublic === true,
+    collaborative: data.isPublic === true && data.collaborative === true,
+    addedBy: data.addedBy ?? {},
     createdAt: data.createdAt ?? null,
     updatedAt: data.updatedAt ?? null,
   };
@@ -130,7 +133,10 @@ export async function addSongs(uid: string, id: string, songIds: string[]): Prom
 }
 
 export async function removeSong(uid: string, id: string, songId: string): Promise<void> {
-  await updatePlaylist(uid, id, () => ({ songIds: arrayRemove(songId) }));
+  await updatePlaylist(uid, id, () => ({
+    songIds: arrayRemove(songId),
+    [`addedBy.${songId}`]: deleteField(),
+  }));
 }
 
 /** Overwrites the order. The caller should update the UI first and roll back on failure. */
@@ -183,6 +189,7 @@ export async function publishPlaylist(
   const batch = writeBatch(db);
   batch.update(playlistRef(owner.uid, playlist.id), {
     isPublic: true,
+    collaborative: false,
     songIds,
     updatedAt: serverTimestamp(),
   });
@@ -193,6 +200,8 @@ export async function publishPlaylist(
     description: playlist.description,
     coverUrl: playlist.coverUrl,
     songIds,
+    collaborative: false,
+    addedBy: playlist.addedBy,
     sharedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -202,9 +211,65 @@ export async function publishPlaylist(
 /** Stops sharing a playlist: clears the flag and deletes the Discover copy. */
 export async function unpublishPlaylist(uid: string, id: string): Promise<void> {
   const batch = writeBatch(db);
-  batch.update(playlistRef(uid, id), { isPublic: false, updatedAt: serverTimestamp() });
+  batch.update(playlistRef(uid, id), {
+    isPublic: false,
+    collaborative: false,
+    updatedAt: serverTimestamp(),
+  });
   batch.delete(publicPlaylistRef(id));
   await batch.commit();
+}
+
+/** Lets friends add songs to a public playlist, or stops it. Songs already added stay. */
+export async function setCollaborative(uid: string, id: string, on: boolean): Promise<void> {
+  await updatePlaylist(uid, id, () => ({ collaborative: on }));
+}
+
+/**
+ * A friend's change to one song of a collaborative playlist. It goes to the owner's playlist and
+ * its public copy in one batch, and `lastSongId` tells the rules which song to check.
+ */
+async function changeContribution(
+  ownerUid: string,
+  id: string,
+  songId: string,
+  fields: () => Record<string, unknown>,
+): Promise<void> {
+  const batch = writeBatch(db);
+  for (const ref of [playlistRef(ownerUid, id), publicPlaylistRef(id)]) {
+    batch.update(ref, { ...fields(), lastSongId: songId, updatedAt: serverTimestamp() });
+  }
+  await batch.commit();
+}
+
+/**
+ * Adds public songs to a friend's collaborative playlist, marked as added by `me`. The rules accept
+ * one song per write, so they are saved one after another. Leave out songs already in the playlist.
+ */
+export async function contributeSongs(
+  me: SongOwner,
+  ownerUid: string,
+  id: string,
+  songIds: string[],
+): Promise<void> {
+  for (const songId of songIds) {
+    await changeContribution(ownerUid, id, songId, () => ({
+      songIds: arrayUnion(songId),
+      [`addedBy.${songId}`]: { uid: me.uid, name: me.name },
+    }));
+  }
+}
+
+/** Removes a song the user added to a friend's collaborative playlist. */
+export async function removeContribution(
+  ownerUid: string,
+  id: string,
+  songId: string,
+): Promise<void> {
+  await changeContribution(ownerUid, id, songId, () => ({
+    songIds: arrayRemove(songId),
+    [`addedBy.${songId}`]: deleteField(),
+  }));
 }
 
 /** Copies a playlist (same songs, folder and description) under a new name. Songs are not touched. */

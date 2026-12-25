@@ -50,6 +50,8 @@ const playlist = (
   description: null,
   coverUrl: null,
   songIds: ['s1'],
+  collaborative: false,
+  addedBy: {},
   sharedAtMs: 0,
   ...extra,
 });

@@ -11,9 +11,9 @@ A private music player for a small group of friends. Each user signs in, uploads
 | **Firebase Hosting** | Serving the built static app (not a server) |
 | **Cloudinary (free)** | Storing and streaming audio files and cover art |
 
-Every user's library is **private by default**. The sharing features are **public songs** and **public playlists**: an owner can make a song public, and then every allowed user can find it in **Discover**, play it, queue it and add it to their own playlists. A public playlist can hold only public songs. Only the owner can edit, delete or unshare it. Discover shows the owner's display name (never their email).
+Every user's library is **private by default**. The sharing features are **public songs** and **public playlists**: an owner can make a song public, and then every allowed user can find it in **Discover**, play it, queue it and add it to their own playlists. A public playlist can hold only public songs. Only the owner can edit, delete or unshare it, unless they let friends add songs to a playlist. Discover shows the owner's display name (never their email).
 
-Playlists can be made public too (see [phase-8-public-playlists-discover.md](phase-8-public-playlists-discover.md)); Discover lists public songs, playlists and artists. Other social features (collaborators, likes, comments, friends' activity) are **out of scope**.
+Playlists can be made public too (see [phase-8-public-playlists-discover.md](phase-8-public-playlists-discover.md)); Discover lists public songs, playlists and artists. Other social features (likes, comments, friends' activity) are **out of scope**.
 
 ---
 
@@ -34,6 +34,7 @@ Playlists can be made public too (see [phase-8-public-playlists-discover.md](pha
 | [phase-9-offline-downloads.md](phase-9-offline-downloads.md) | Download songs to the device and play them offline |
 | [phase-10-continuous-stream.md](phase-10-continuous-stream.md) | No gap between songs (one continuous stream); app version in Settings |
 | [phase-11-trending-and-pins.md](phase-11-trending-and-pins.md) | Trending (everyone's plays), Recently played, pinned playlists |
+| [phase-12-collaborative-playlists.md](phase-12-collaborative-playlists.md) | Friends can add songs to a public playlist |
 
 Phases are sequential; each one ends with a working, testable app.
 
@@ -141,12 +142,15 @@ users/{uid}/playlists/{playlistId}
   folderId: string | null
   songIds: string[]                   ← ordered
   isPublic?: boolean                  ← shared in Discover (missing = false); see publicPlaylists
+  collaborative?: boolean             ← friends can add songs (only while public)
+  addedBy?: { [songId]: { uid, name } } ← who added a song, for songs friends added
+  lastSongId?: string                 ← the song a friend's last write added or removed (the rules check it)
   createdAt, updatedAt: timestamp
 
 publicPlaylists/{playlistId}          ← same id as the owner's private playlist
   ownerUid: string                    ← only this user can write or delete it
   ownerName: string                   ← owner's display name when shared, ≤ 100
-  name, description, coverUrl, songIds   ← always equal to the private playlist (the rules check this)
+  name, description, coverUrl, songIds, collaborative, addedBy   ← always equal to the private playlist (the rules check this)
   sharedAt: timestamp                 ← Discover sorts by it
   updatedAt: timestamp
 
@@ -177,6 +181,8 @@ users/{uid}/folders/{folderId}
 **Top songs.** The player counts a play once per song load after 30 seconds of real listening (half the song if it is shorter than a minute); seeking adds nothing. The count is written with `increment(1)` to `users/{uid}/playStats/{songId}`; the rules only allow +1 per write and only for the owner. **Trending → My top songs** (`/trending?tab=mine`) reads the 25 highest counts, drops songs that were deleted or made private, and shows the first 10. **Recently played** (`/trending?tab=recent`) reads the same documents by `lastPlayedAt`. These stats are never shared.
 
 **Trending.** A counted play of a *public* song also adds 1 to that song in `trendingDays/{today}`. The Trending page adds up the last 7 days (7 documents) and shows the 20 most played songs that are still public. Only totals are stored, never who played a song. The rules allow exactly +1, for a public song, on today's or yesterday's document. See [phase-11-trending-and-pins.md](phase-11-trending-and-pins.md).
+
+**Collaborative playlists.** The owner of a public playlist can let friends add songs. A friend then writes the owner's private playlist and the public copy in one batch; the rules only let them add one public song at a time under their own uid, or remove one they added. See [phase-12-collaborative-playlists.md](phase-12-collaborative-playlists.md).
 
 **Pinned playlists.** Pinning a friend's public playlist adds its id to `users/{uid}.pinnedPlaylists`. It is a link, not a copy, so it follows the owner's changes and is hidden while the playlist isn't shared.
 

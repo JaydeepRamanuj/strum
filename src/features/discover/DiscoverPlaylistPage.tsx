@@ -1,4 +1,14 @@
-import { ArrowLeft, ListMusic, ListPlus, Pin, PinOff, Play, Shuffle } from 'lucide-react';
+import {
+  ArrowLeft,
+  ListMusic,
+  ListPlus,
+  Pin,
+  PinOff,
+  Play,
+  Plus,
+  Shuffle,
+  UsersRound,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/Button';
@@ -7,7 +17,8 @@ import { Spinner } from '@/components/Spinner';
 import { toast } from '@/components/toastStore';
 import { useAuth } from '@/features/auth/useAuth';
 import { usePlayerStore } from '@/features/player/playerStore';
-import { addSongs, createPlaylist } from '@/features/playlists/playlistApi';
+import { AddSongsDialog } from '@/features/playlists/AddSongsDialog';
+import { addSongs, createPlaylist, removeContribution } from '@/features/playlists/playlistApi';
 import { PlaylistCover } from '@/features/playlists/PlaylistCover';
 import { resolvePlaylistSongs, totalDurationSec } from '@/features/playlists/resolvePlaylistSongs';
 import { friendlyError } from '@/lib/errors';
@@ -16,9 +27,12 @@ import { DiscoverSongList } from './DiscoverSongList';
 import { DISCOVER_SOURCE, type PublicSong } from './publicSongs';
 import { usePins } from './usePins';
 import { usePublicPlaylists } from './usePublicPlaylists';
-import { usePublicSongs } from './usePublicSongs';
+import { usePlayableSongs, usePublicSongs } from './usePublicSongs';
 
-/** A public playlist: play it, pin it, or save a copy to your own playlists. Read-only. */
+/**
+ * A public playlist: play it, pin it, or save a copy to your own playlists. Read-only, unless its
+ * owner lets friends add songs: then you can add songs and remove the ones you added.
+ */
 export function DiscoverPlaylistPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -27,7 +41,9 @@ export function DiscoverPlaylistPage() {
   const { playlists, loading: playlistsLoading } = usePublicPlaylists();
   const { songs: publicSongs, loading: songsLoading } = usePublicSongs();
   const { pinnedIds, togglePin } = usePins();
+  const { songs: playable } = usePlayableSongs();
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const playlist = playlists.find((p) => p.id === id);
   const songs = useMemo(
@@ -85,6 +101,13 @@ export function DiscoverPlaylistPage() {
     }
   };
 
+  const remove = (songId: string, title: string) => {
+    removeContribution(playlist.ownerUid, playlist.id, songId)
+      .then(() => toast.success(`Removed “${title}”`))
+      .catch(() => toast.error("Couldn't remove that song. Try again."));
+  };
+  const canAdd = playlist.collaborative && !mine;
+
   const hidden = playlist.songIds.length - songs.length;
 
   return (
@@ -107,7 +130,7 @@ export function DiscoverPlaylistPage() {
         />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold tracking-wider text-muted uppercase">
-            Public playlist
+            {playlist.collaborative ? 'Collaborative playlist' : 'Public playlist'}
           </p>
           <h1 className="mt-1 line-clamp-2 text-3xl font-bold break-words md:text-4xl">
             {playlist.name}
@@ -116,6 +139,12 @@ export function DiscoverPlaylistPage() {
             {mine ? 'Shared by you' : `Shared by ${playlist.ownerName}`} · {songs.length}{' '}
             {songs.length === 1 ? 'song' : 'songs'} · {formatTotalDuration(totalDurationSec(songs))}
           </p>
+          {playlist.collaborative && (
+            <p className="mt-1 flex items-center gap-1 text-xs text-muted">
+              <UsersRound className="size-3.5 shrink-0" aria-hidden />
+              Friends can add songs
+            </p>
+          )}
           {hidden > 0 && (
             <p className="mt-1 text-xs text-muted">
               {hidden === 1
@@ -135,6 +164,12 @@ export function DiscoverPlaylistPage() {
               <Shuffle className="size-4" aria-hidden />
               Shuffle
             </Button>
+            {canAdd && (
+              <Button variant="secondary" onClick={() => setAdding(true)}>
+                <Plus className="size-4" aria-hidden />
+                Add songs
+              </Button>
+            )}
             {mine ? (
               <Link
                 to={`/playlist/${playlist.id}`}
@@ -163,8 +198,24 @@ export function DiscoverPlaylistPage() {
       </header>
 
       <div className="px-4 md:px-8">
-        <DiscoverSongList songs={songs} source={source} />
+        <DiscoverSongList
+          songs={songs}
+          source={source}
+          byline={(song) => {
+            const by = playlist.addedBy[song.id];
+            return by && `Added by ${by.uid === uid ? 'you' : by.name}`;
+          }}
+          onRemove={(song) =>
+            canAdd && playlist.addedBy[song.id]?.uid === uid
+              ? () => remove(song.id, song.title)
+              : undefined
+          }
+        />
       </div>
+
+      {adding && canAdd && (
+        <AddSongsDialog playlist={playlist} library={playable} onClose={() => setAdding(false)} />
+      )}
     </>
   );
 }

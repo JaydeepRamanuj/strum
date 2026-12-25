@@ -26,6 +26,8 @@ const playlist = (id: string, name: string, folderId: string | null): Playlist =
   folderId,
   songIds: [],
   isPublic: false,
+  collaborative: false,
+  addedBy: {},
   createdAt: null,
   updatedAt: null,
 });

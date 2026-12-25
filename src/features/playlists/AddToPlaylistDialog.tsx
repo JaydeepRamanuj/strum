@@ -4,13 +4,13 @@ import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
 import { toast } from '@/components/toastStore';
 import { useAuth } from '@/features/auth/useAuth';
+import { usePublicPlaylists } from '@/features/discover/usePublicPlaylists';
 import { flattenFolders } from '@/features/folders/folderTree';
 import { useFolders } from '@/features/folders/useFolders';
 import { friendlyError } from '@/lib/errors';
 import { normalizeText } from '@/lib/keywords';
-import type { Playlist } from '@/types/playlist';
 import { addSongs, createPlaylist } from './playlistApi';
-import { useAddToPlaylist } from './useAddToPlaylist';
+import { useAddToPlaylist, type AddTarget } from './useAddToPlaylist';
 import { usePlaylists } from './usePlaylists';
 
 interface AddToPlaylistDialogProps {
@@ -23,12 +23,14 @@ const inputClass =
 
 /**
  * Adds one or more songs to a playlist. Playlists that already hold every song show a check.
- * Adding never creates duplicates (arrayUnion).
+ * Adding never creates duplicates (arrayUnion). Friends' playlists that let friends add songs are
+ * listed after the user's own.
  */
 export function AddToPlaylistDialog({ songIds, onClose }: AddToPlaylistDialogProps) {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
   const { playlists, loading } = usePlaylists();
+  const { playlists: publicPlaylists } = usePublicPlaylists();
   const { folders } = useFolders();
   const [filter, setFilter] = useState('');
   const [newName, setNewName] = useState('');
@@ -42,18 +44,26 @@ export function AddToPlaylistDialog({ songIds, onClose }: AddToPlaylistDialogPro
 
   const visible = useMemo(() => {
     const words = normalizeText(filter).split(' ').filter(Boolean);
-    return [...playlists]
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-      .filter((p) => {
-        const text = normalizeText(p.name);
-        return words.every((w) => text.includes(w));
-      });
-  }, [playlists, filter]);
+    const pick = (list: AddTarget[]) =>
+      [...list]
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+        .filter((p) => {
+          const text = normalizeText(p.name);
+          return words.every((w) => text.includes(w));
+        });
+    return [
+      ...pick(playlists),
+      ...pick(publicPlaylists.filter((p) => p.collaborative && p.ownerUid !== uid)),
+    ];
+  }, [playlists, publicPlaylists, filter, uid]);
 
-  const folderLabel = (p: Playlist) => (p.folderId ? labels.get(p.folderId) : undefined);
-  const hasAll = (p: Playlist) => songIds.every((id) => p.songIds.includes(id));
+  const placeLabel = (p: AddTarget) => {
+    if ('ownerUid' in p) return `By ${p.ownerName}`;
+    return (p.folderId ? labels.get(p.folderId) : undefined) ?? 'Library';
+  };
+  const hasAll = (p: AddTarget) => songIds.every((id) => p.songIds.includes(id));
 
-  const addTo = async (playlist: Playlist) => {
+  const addTo = async (playlist: AddTarget) => {
     const missing = songIds.filter((id) => !playlist.songIds.includes(id));
     if (missing.length === 0) return;
     setBusy(true);
@@ -124,7 +134,6 @@ export function AddToPlaylistDialog({ songIds, onClose }: AddToPlaylistDialogPro
         )}
         {visible.map((p) => {
           const added = hasAll(p);
-          const folder = folderLabel(p);
           return (
             <li key={p.id}>
               <button
@@ -137,8 +146,7 @@ export function AddToPlaylistDialog({ songIds, onClose }: AddToPlaylistDialogPro
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{p.name}</span>
                   <span className="block truncate text-xs text-muted">
-                    {folder ?? 'Library'} · {p.songIds.length}{' '}
-                    {p.songIds.length === 1 ? 'song' : 'songs'}
+                    {placeLabel(p)} · {p.songIds.length} {p.songIds.length === 1 ? 'song' : 'songs'}
                   </span>
                 </span>
                 {added && (

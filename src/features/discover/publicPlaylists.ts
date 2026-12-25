@@ -1,5 +1,6 @@
 import type { DocumentData } from 'firebase/firestore';
 import { normalizeText } from '@/lib/keywords';
+import type { AddedBy } from '@/types/playlist';
 import type { Song } from '@/types/song';
 import type { DiscoverFilter } from './publicSongs';
 
@@ -12,6 +13,9 @@ export interface PublicPlaylist {
   description: string | null;
   coverUrl: string | null;
   songIds: string[];
+  /** Friends can add songs. */
+  collaborative: boolean;
+  addedBy: AddedBy;
   sharedAtMs: number;
 }
 
@@ -25,6 +29,8 @@ export function toPublicPlaylist(id: string, data: DocumentData): PublicPlaylist
     description: data.description ?? null,
     coverUrl: data.coverUrl ?? null,
     songIds: Array.isArray(data.songIds) ? data.songIds : [],
+    collaborative: data.collaborative === true,
+    addedBy: data.addedBy ?? {},
     sharedAtMs: typeof sharedAt?.toMillis === 'function' ? sharedAt.toMillis() : 0,
   };
 }

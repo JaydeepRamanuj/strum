@@ -7,7 +7,7 @@ Read this file fully before doing anything in this repository.
 **Strum** is a private music player for a small group of friends. Users sign in with Google, upload their own songs, organise them into playlists and folders, and play them in the browser (installable PWA).
 
 - **No backend server.** The client talks directly to Firebase (Auth, Firestore, Hosting) and Cloudinary (audio + cover storage/streaming).
-- **Private by default.** Every user's library lives under `users/{uid}/...`. The only sharing is **public songs** and **public playlists**: an owner can share a song, which is mirrored to top-level `publicSongs/{songId}` and shown to all allowed users in **Discover** (see `docs/README.md` → Data model). Only one copy of a song can be public (`publicKeys`). No other social features (likes, comments, activity).
+- **Private by default.** Every user's library lives under `users/{uid}/...`. The only sharing is **public songs** and **public playlists**: an owner can share a song, which is mirrored to top-level `publicSongs/{songId}` and shown to all allowed users in **Discover** (see `docs/README.md` → Data model). Only one copy of a song can be public (`publicKeys`). An owner can let friends add songs to a public playlist (phase 12). No other social features (likes, comments, activity).
 - Stack: Vite + React + TypeScript, Tailwind, React Router, Zustand, `music-metadata`, `@dnd-kit`, `vite-plugin-pwa`, Vitest.
 
 ## Where things are

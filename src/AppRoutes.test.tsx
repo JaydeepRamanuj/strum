@@ -82,6 +82,8 @@ vi.mock('@/features/playlists/playlistApi', () => ({
         folderId: null,
         songIds: [],
         isPublic: false,
+        collaborative: false,
+        addedBy: {},
         createdAt: null,
         updatedAt: null,
       },
@@ -100,6 +102,9 @@ vi.mock('@/features/playlists/playlistApi', () => ({
   applyPublishPlan: () => Promise.resolve(),
   publishPlaylist: () => Promise.resolve(),
   unpublishPlaylist: () => Promise.resolve(),
+  setCollaborative: () => Promise.resolve(),
+  contributeSongs: () => Promise.resolve(),
+  removeContribution: () => Promise.resolve(),
 }));
 
 vi.mock('@/features/folders/folderApi', () => ({

@@ -11,6 +11,8 @@ const playlist = (id: string, over: Partial<PublicPlaylist> = {}): PublicPlaylis
   description: null,
   coverUrl: null,
   songIds: ['a'],
+  collaborative: false,
+  addedBy: {},
   sharedAtMs: 1,
   ...over,
 });
