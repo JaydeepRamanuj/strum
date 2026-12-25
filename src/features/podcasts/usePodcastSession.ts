@@ -1,8 +1,11 @@
 import { useEffect } from 'react';
 import { useAuth } from '@/features/auth/useAuth';
-import { setResumePoint } from '@/features/player/playerStore';
+import { setResumePoint, usePlayerStore } from '@/features/player/playerStore';
+import { showWaves } from '@/features/player/waveformStore';
+import type { Podcast } from '@/types/podcast';
+import { episodeSongs } from './episodeSongs';
 import { subscribePodcasts, subscribeProgress, subscribePublicPodcasts } from './podcastApi';
-import { EMPTY_PODCASTS, recordProgress, usePodcastStore } from './podcastStore';
+import { EMPTY_PODCASTS, findPodcast, recordProgress, usePodcastStore } from './podcastStore';
 import { isDone, resumeAt } from './progress';
 import { trackProgress } from './progressTracker';
 
@@ -19,15 +22,32 @@ export function usePodcastSession(): void {
     const set = usePodcastStore.setState;
     const { getState } = usePodcastStore;
     set({ ...EMPTY_PODCASTS, uid });
+    // The player follows changes to what it is playing, and draws the waveforms that came along.
+    const changed = (podcasts: Podcast[]) => {
+      showWaves(
+        Object.fromEntries(
+          podcasts.flatMap((p) => p.episodes.flatMap((e) => (e.wave ? [[e.id, e.wave]] : []))),
+        ),
+      );
+      const { queue, index, syncEpisodes } = usePlayerStore.getState();
+      const playing = findPodcast(queue[index]?.podcast?.id);
+      if (playing) syncEpisodes(episodeSongs(playing));
+    };
     // A list that can't load counts as empty, so nothing waits for it.
     const stops = [
       subscribePodcasts(
         uid,
-        (own) => set({ own, ownError: false }),
+        (own) => {
+          set({ own, ownError: false });
+          changed(own);
+        },
         () => set((s) => ({ own: s.own ?? [], ownError: true })),
       ),
       subscribePublicPodcasts(
-        (shared) => set({ shared, sharedError: false }),
+        (shared) => {
+          set({ shared, sharedError: false });
+          changed(shared);
+        },
         () => set((s) => ({ shared: s.shared ?? [], sharedError: true })),
       ),
       subscribeProgress(

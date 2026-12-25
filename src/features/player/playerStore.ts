@@ -77,6 +77,11 @@ export interface PlayerState {
   removeFromQueue: (index: number) => void;
   moveInQueue: (from: number, to: number) => void;
   clearQueue: () => void;
+  /**
+   * The podcast that is playing was edited (parts added, moved, renamed or deleted): updates the queue
+   * around the current episode, which plays on.
+   */
+  syncEpisodes: (episodes: Song[]) => void;
 
   toggleShuffle: () => void;
   cycleRepeat: () => void;
@@ -811,6 +816,22 @@ export const usePlayerStore = create<PlayerState>(() => ({
       queue: s.queue.slice(0, s.index + 1),
       originalQueue: oi < 0 ? [cur] : s.originalQueue.slice(0, oi + 1),
     });
+  },
+
+  syncEpisodes: (episodes) => {
+    const s = get();
+    const cur = currentSong(s);
+    const podcastId = cur?.podcast?.id;
+    if (s.roomId !== null || !podcastId || episodes[0]?.podcast?.id !== podcastId) return;
+    const index = episodes.findIndex((e) => e.id === cur.id);
+    // The current part was deleted: let it play out in the queue as it was.
+    if (index < 0) return;
+    const others = s.queue.slice(s.index + 1).filter((song) => song.podcast?.id !== podcastId);
+    const queue = [...episodes, ...others];
+    const look = (list: Song[]) =>
+      JSON.stringify(list.map((e) => [e.id, e.title, e.artist, e.coverUrl, e.podcast]));
+    if (look(queue) === look(s.queue)) return;
+    set({ queue, originalQueue: [...queue], index });
   },
 
   toggleShuffle: () => {

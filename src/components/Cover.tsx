@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Music } from 'lucide-react';
+import { Music, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { gradientFor } from '@/lib/gradient';
 
@@ -10,11 +10,20 @@ interface CoverProps {
   alt?: string;
   className?: string;
   rounded?: 'none' | 'sm' | 'md';
+  /** Shown when there is no picture. */
+  icon?: LucideIcon;
 }
 
 const radius = { none: '', sm: 'rounded-[5px]', md: 'rounded-xl' };
 
-export function Cover({ src, seed, alt = '', className, rounded = 'sm' }: CoverProps) {
+export function Cover({
+  src,
+  seed,
+  alt = '',
+  className,
+  rounded = 'sm',
+  icon: Icon = Music,
+}: CoverProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const showImage = !!src && failedSrc !== src;
 
@@ -37,7 +46,7 @@ export function Cover({ src, seed, alt = '', className, rounded = 'sm' }: CoverP
           onError={() => setFailedSrc(src)}
         />
       ) : (
-        <Music
+        <Icon
           className={clsx(
             'absolute inset-0 m-auto size-2/5 max-h-10 max-w-10',
             seed ? 'text-white/70' : 'text-muted',

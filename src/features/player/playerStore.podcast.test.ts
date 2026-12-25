@@ -197,4 +197,22 @@ describe('podcasts in the player', () => {
       "You're offline. Podcasts need a connection to play.",
     );
   });
+
+  it('follows edits to the series that is playing, around the current part', () => {
+    store().playList([...parts, song], 1, source);
+    emit({ type: 'playing' });
+    emit({ type: 'time', positionSec: 120, durationSec: 1000 });
+    engine.load.mockClear();
+    store().syncEpisodes(episodeSongs(series(['b', 'd', 'a'])));
+    expect(store().queue.map((s) => s.id)).toEqual(['b', 'd', 'a', 's1']);
+    expect(store()).toMatchObject({ index: 0, positionSec: 120, isPlaying: true });
+    expect(store().queue[0].podcast?.part).toBe(1);
+    expect(engine.load).not.toHaveBeenCalled();
+
+    // The current part was deleted, or it is another podcast: nothing changes.
+    const before = store().queue;
+    store().syncEpisodes(episodeSongs(series(['d', 'a'])));
+    store().syncEpisodes(episodeSongs(series(['b'], { id: 'w2' })));
+    expect(store().queue).toBe(before);
+  });
 });

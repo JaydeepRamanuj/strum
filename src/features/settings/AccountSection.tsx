@@ -3,6 +3,8 @@ import { Button } from '@/components/Button';
 import { useAuth } from '@/features/auth/useAuth';
 import { UserAvatar } from '@/features/auth/UserAvatar';
 import { useSongs } from '@/features/library/useSongs';
+import { podcastBytes } from '@/features/podcasts/deletedPodcasts';
+import { usePodcastStore } from '@/features/podcasts/podcastStore';
 import { formatBytes } from '@/lib/formatters';
 import { SettingsSection } from './SettingsSection';
 
@@ -13,11 +15,14 @@ export function AccountSection() {
   const { user, signOut } = useAuth();
   const { songs: library } = useSongs();
   const { songs: deleted } = useSongs(true);
+  const own = usePodcastStore((s) => s.own);
   if (!user) return null;
 
   const name = user.displayName ?? user.email ?? 'You';
-  const used = sum(library);
-  const waiting = sum(deleted);
+  const podcasts = podcastBytes(own ?? []);
+  const podcastCount = (own ?? []).filter((p) => !p.deleted).length;
+  const used = sum(library) + podcasts.used;
+  const waiting = sum(deleted) + podcasts.waiting;
 
   return (
     <SettingsSection title="Account">
@@ -33,8 +38,9 @@ export function AccountSection() {
         </Button>
       </div>
       <p className="mt-3 text-muted">
-        Your songs use {formatBytes(used)} in {library.length}{' '}
-        {library.length === 1 ? 'song' : 'songs'}.
+        Your uploads use {formatBytes(used)}: {library.length}{' '}
+        {library.length === 1 ? 'song' : 'songs'}
+        {podcastCount > 0 && ` and ${podcastCount} ${podcastCount === 1 ? 'podcast' : 'podcasts'}`}.
         {waiting > 0 && ` Deleted files use another ${formatBytes(waiting)}.`}
       </p>
     </SettingsSection>

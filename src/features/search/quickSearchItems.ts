@@ -3,6 +3,7 @@ import {
   Download,
   House,
   Library,
+  Podcast,
   Radio,
   Settings,
   TrendingUp,
@@ -24,10 +25,12 @@ export const QUICK_PAGES = [
   { label: 'Home', to: '/', icon: House },
   { label: 'Discover', to: '/discover', icon: Compass },
   { label: 'Rooms', to: '/rooms', icon: Radio },
+  { label: 'Podcasts', to: '/podcasts', icon: Podcast },
   { label: 'Trending', to: '/trending', icon: TrendingUp },
   { label: 'Library', to: '/library', icon: Library },
   { label: 'Downloads', to: '/library?view=downloads', icon: Download },
   { label: 'Upload songs', to: '/upload', icon: Upload },
+  { label: 'Upload a podcast', to: '/podcasts/upload', icon: Upload },
   { label: 'Settings and themes', to: '/settings', icon: Settings },
 ];
 

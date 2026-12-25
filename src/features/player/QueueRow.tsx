@@ -1,10 +1,10 @@
 import clsx from 'clsx';
 import { useSortable } from '@dnd-kit/sortable';
 import { GripVertical, X } from 'lucide-react';
-import { Cover } from '@/components/Cover';
 import { IconButton } from '@/components/IconButton';
 import { formatDuration } from '@/lib/formatters';
 import type { Song } from '@/types/song';
+import { SongCover } from './SongCover';
 
 interface QueueRowProps {
   id: string;
@@ -36,6 +36,11 @@ export function QueueRow({ id, song, note, readOnly = false, onRemove }: QueueRo
         isDragging && 'z-10 bg-surface shadow-pop',
       )}
     >
+      {song.podcast && (
+        <span aria-hidden className="w-5 shrink-0 text-center text-xs text-muted tabular-nums">
+          {song.podcast.part}
+        </span>
+      )}
       {!readOnly && (
         <button
           type="button"
@@ -47,7 +52,7 @@ export function QueueRow({ id, song, note, readOnly = false, onRemove }: QueueRo
           <GripVertical className="size-4" aria-hidden />
         </button>
       )}
-      <Cover src={song.coverUrl} seed={song.id} className="size-8.5" />
+      <SongCover song={song} className="size-8.5" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{song.title}</p>
         <p className="truncate text-xs text-muted">

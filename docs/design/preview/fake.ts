@@ -39,7 +39,19 @@ const ART=[
  // Paper Boat
  ()=>`<rect width="200" height="200" fill="#dfe9e4"/>`+hill(134,5,90,.2,'#9cc4c0')+hill(154,5,110,.6,'#5a9a9c')+hill(176,4,100,.1,'#2c6673')+`<path d="M44 124H156L132 152H68Z" fill="#e4553b"/><path d="M100 62L132 124H68Z" fill="#fff"/><path d="M100 62L132 124H100Z" fill="#c9d6d2"/>`,
  // Long Way Down
- ()=>{let s='<rect width="200" height="200" fill="#f2c230"/>';for(let i=0;i<8;i++)s+=`<path d="M${i*25} ${i*25}H200V${i*25+25}H${i*25}Z" fill="${i%2?'#1d1b26':'#e07a1f'}"/>`;return s}
+ ()=>{let s='<rect width="200" height="200" fill="#f2c230"/>';for(let i=0;i<8;i++)s+=`<path d="M${i*25} ${i*25}H200V${i*25+25}H${i*25}Z" fill="${i%2?'#1d1b26':'#e07a1f'}"/>`;return s},
+ // AI, Explained: two people talking, one idea between them
+ ()=>`<rect width="200" height="200" fill="#123247"/><circle cx="66" cy="92" r="46" fill="#f2b134"/><path d="M34 122L28 158L70 137Z" fill="#f2b134"/><circle cx="134" cy="112" r="46" fill="#e9f1ec"/><path d="M166 142L174 176L130 157Z" fill="#e9f1ec"/><path d="M100 61A46 46 0 0 1 100 143A46 46 0 0 1 100 61Z" fill="#d9573a"/>`,
+ // How Bombay Moves
+ ()=>`<rect width="200" height="200" fill="#ff6b4a"/><path d="M0 200L84 0H116L200 200Z" fill="#1a2440"/>`+[8,24,44,70,102,142].map((y,i)=>`<rect x="${100-(12+y*.4)}" y="${y}" width="${(12+y*.4)*2}" height="${3+i*2.4}" fill="#8b93b0"/>`).join('')+`<path d="M92 0h4L62 200H46ZM104 0h4L154 200H138Z" fill="#ffe3d3"/>`,
+ // Money, Slowly
+ ()=>`<rect width="200" height="200" fill="#1f6b52"/>`+[[38,1],[78,2],[118,4],[158,6]].map(([x,n])=>Array.from({length:n},(_,i)=>`<ellipse cx="${x}" cy="${168-i*19}" rx="19" ry="8" fill="#b98f26"/><ellipse cx="${x}" cy="${163-i*19}" rx="19" ry="8" fill="#f3d36b"/>`).join('')).join(''),
+ // Learning to cook at thirty
+ ()=>`<rect width="200" height="200" fill="#9c3a22"/><rect x="134" y="93" width="80" height="14" rx="7" fill="#2a0f0b"/><circle cx="86" cy="100" r="62" fill="#2a0f0b"/><circle cx="86" cy="100" r="52" fill="#43201a"/><path d="M58 92C56 66 88 58 104 72C124 72 128 100 112 112C104 134 70 134 64 116C50 114 48 98 58 92Z" fill="#fff6e6"/><circle cx="87" cy="97" r="15" fill="#ffb92e"/>`,
+ // How to read a research paper
+ ()=>`<rect width="200" height="200" fill="#4b4a8c"/><rect x="48" y="28" width="104" height="144" rx="4" fill="#f4f2ff"/>`+[46,60,70,80,96,106,116,130,140,150].map((y,i)=>`<rect x="62" y="${y}" width="${[52,76,76,60,76,76,44,76,76,50][i]}" height="${i?4:7}" rx="2" fill="${i?'#b6b3d9':'#20203a'}"/>`).join('')+`<rect x="58" y="92" width="84" height="32" rx="3" fill="#ffd84d" opacity=".6"/>`,
+ // Git, Out Loud
+ ()=>`<rect width="200" height="200" fill="#ffa94d"/><path d="M60 200V0M60 150C60 110 132 130 132 90V70C132 40 60 60 60 24" fill="none" stroke="#241a12" stroke-width="12"/>`+[[60,150],[60,100],[132,84],[60,28]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="17" fill="${i===2?'#fff1df':'#241a12'}"/><circle cx="${x}" cy="${y}" r="7" fill="${i===2?'#241a12':'#fff1df'}"/>`).join('')
 ];
 
 const ROWS=[
@@ -125,3 +137,25 @@ export const saveLastQueue=async()=>{};export const loadLastQueue=async()=>null;
 export const isEmailAdmin=async()=>true;let inv=[{code:'QM7K2RTX9HPD',createdBy:'a',createdAt:ts(T),expiresAt:ts(T+4*DAY),maxUses:1,uses:1,note:'Zoya'},{code:'B4WNLC8ET3VA',createdBy:'a',createdAt:ts(T-1),expiresAt:ts(T+4*DAY),maxUses:5,uses:2,note:'College group'}];
 export const createInvite=async(a,o)=>{const code='K7PD4MXR2WHT';inv=[{code,createdBy:a,createdAt:ts(Date.now()),expiresAt:ts(Date.now()+o.days*DAY),uses:0,...o},...inv];fire('inv');return code};export const subscribeInvites=(next)=>on('inv',()=>next(inv));export const revokeInvite=async(c)=>{inv=inv.filter(i=>i.code!==c);fire('inv')};export const redeemInvite=async()=>{};
 let fr=['asha','meera','rahul','anika','kabir','zoya'].map((n,i)=>({email:n+'@example.com',addedAt:ts(T-i*DAY),note:i&&i<5?NAMES[i]:null,inviteCode:i===5?'QM7K2RTX9HPD':null}));export const subscribeFriends=(next)=>on('fr',()=>next(fr));export const removeFriend=async(e)=>{fr=fr.filter(f=>f.email!==e);fire('fr')};
+// ---------- podcasts ----------
+const ep=(id,[title,description,sec],i)=>({id:id+'-'+(i+1),title,description:description||null,durationSec:sec,cloudinaryPublicId:'strum/podcasts/'+id+'-'+(i+1),audioUrl:'https://res.cloudinary.com/demo/video/upload/'+id+'-'+(i+1)+'.mp3',format:'mp3',bytes:sec*16000,wave:Array.from({length:170},(_,k)=>'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[Math.round(14+22*Math.abs(Math.sin(k*.31+i))+22*Math.abs(Math.sin(k*1.7+i*3)))]).join('')});
+const pod=(id,by,kind,isPublic,art,days,title,description,eps)=>({id,by,kind,title,description,coverPublicId:'cover/'+art,coverUrl:cover(art),episodes:eps.map((e,i)=>ep(id,e,i)),deletedEpisodes:[],isPublic,deleted:false,createdAt:ts(T-days*DAY),addedAtMs:T-days*DAY});
+let pods=[
+ pod('ai',0,'series',true,18,3,'AI, Explained','Two friends talk through how AI works, from the basics to using it on a Monday morning. Each part builds on the one before.',[['What a model actually is','No maths. Just what is inside the box and what isn’t.',1452],['How it learns','Training, data, and why more isn’t always better.',1720],['Talking to it','Prompts that work, prompts that don’t, and the reason for both.',1865],['When it makes things up','Why confident answers can be wrong, and how to catch them.',1370],['Agents and tools','What changes when a model can click, search and run things.',1998],['Using it at work','Three real jobs, start to finish.',1650]]),
+ pod('git',0,'series',false,23,1,'Git, Out Loud','Commits, branches and merges, explained without a screen.',[['Commits are snapshots','',980],['Branches are cheap','',1125],['Merging without fear','',1310]]),
+ pod('trains',4,'series',true,19,5,'How Bombay Moves','The trains, the timetable, and the people who keep both running.',[['The first line','Boribunder to Thane, 1853.',1580],['Reading the timetable','Fast, slow, semi-fast, and what the letters mean.',1290],['Peak hour','How a platform empties in forty seconds.',1475],['The night shift','What happens on the tracks from 1 to 4 am.',1710],['What comes next','Metro lines, and what they change.',1385]]),
+ pod('money',1,'series',true,20,6,'Money, Slowly','Saving, insurance and investing for people who keep putting it off. One small step in each part.',[['Where it goes','Track one month without changing anything.',1105],['The boring fund','Six months of expenses, and where to keep them.',1240],['Insurance, briefly','The two you need and the many you don’t.',1335],['Starting to invest','One fund, one date, every month.',1510]]),
+ pod('cook',2,'single',true,21,8,'Learning to cook at thirty','I couldn’t boil an egg last year. This is everything that helped, in the order I wish I had learned it: heat first, then salt, then knives.',[['Learning to cook at thirty','',2460]]),
+ pod('papers',3,'single',true,22,9,'How to read a research paper','Three passes, one page of notes, and permission to skip the maths the first time.',[['How to read a research paper','',1560]]),
+];
+const pr=(last,min,o)=>({lastEpisodeId:last,updatedAtMs:T-min*6e4,episodes:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,v===true?{positionSec:0,done:true}:{positionSec:v,done:false}]))});
+let prs=empty?{}:{ai:pr('ai-3',5,{'ai-1':true,'ai-2':true,'ai-3':1140}),trains:pr('trains-1',90,{'trains-1':true}),cook:pr('cook-1',300,{'cook-1':840}),papers:pr('papers-1',900,{'papers-1':495})};
+const noPods=empty||new URLSearchParams(location.search).has('nopodcasts');
+export const subscribePodcasts=(u,next)=>on('pods',()=>next(noPods?[]:pods.filter(p=>p.by===0).map(({by,...p})=>({...p,owner:null}))));
+export const subscribePublicPodcasts=(next)=>on('pods',()=>next(noPods?[]:pods.filter(p=>p.isPublic&&!p.deleted).map(({by,...p})=>({...p,owner:who(by)}))));
+export const createPodcast=async(o,c,isPublic)=>{const id='n'+pods.length;pods=[{...c,id,by:0,deletedEpisodes:[],isPublic,deleted:false,createdAt:ts(Date.now()),addedAtMs:Date.now()},...pods];fire('pods');return id};
+export const updatePodcast=async(o,p,patch)=>{pods=pods.map(x=>x.id===p.id?{...x,...patch,...(patch.deleted&&{isPublic:false})}:x);fire('pods')};
+export const hardDeletePodcast=async(u,id)=>{pods=pods.filter(p=>p.id!==id);fire('pods')};
+export const subscribeProgress=(u,next)=>on('prs',()=>next(prs));
+export const saveEpisodeProgress=async(u,id,e,entry)=>{prs={...prs,[id]:{lastEpisodeId:e,updatedAtMs:Date.now(),episodes:{...prs[id]?.episodes,[e]:entry}}};fire('prs')};
+export const replaceProgress=async(u,id,p)=>{prs={...prs};if(p)prs[id]={...p,updatedAtMs:Date.now()};else delete prs[id];fire('prs')};

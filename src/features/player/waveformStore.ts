@@ -29,7 +29,10 @@ export const hasWave = (songId: string): boolean => songId in useWaveformStore.g
 export function saveWave(songId: string, loudness: ArrayLike<number>): void {
   if (hasWave(songId)) return;
   const wave = encodeWave(loudness);
-  if (!wave) return;
+  if (wave) storeWave(songId, wave);
+}
+
+function storeWave(songId: string, wave: string): void {
   const entries = [...Object.entries(useWaveformStore.getState().waves), [songId, wave]];
   const waves = Object.fromEntries(entries.slice(-MAX_WAVES)) as Record<string, string>;
   useWaveformStore.setState({ waves });
@@ -40,12 +43,23 @@ export function saveWave(songId: string, loudness: ArrayLike<number>): void {
   }
 }
 
-/** For songs played as a whole file (iPhone): reads the waveform from the MP3's bytes. */
-export async function saveWaveFrom(songId: string, file: Blob): Promise<void> {
-  if (hasWave(songId)) return;
+/** The waveform of an MP3 file, or null if it isn't an MP3. */
+export async function readWave(file: Blob): Promise<string | null> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const index = new Mp3Index();
   index.feed(bytes, bytes.length);
   index.finish();
-  if (!index.bad) saveWave(songId, index.loudness);
+  return index.bad ? null : encodeWave(index.loudness);
+}
+
+/** For songs played as a whole file (iPhone): reads the waveform from the MP3's bytes. */
+export async function saveWaveFrom(songId: string, file: Blob): Promise<void> {
+  if (hasWave(songId)) return;
+  const wave = await readWave(file);
+  if (wave) storeWave(songId, wave);
+}
+
+/** Uses waveforms that came with the data (podcast episodes). Not stored: they come again next time. */
+export function showWaves(waves: Record<string, string>): void {
+  useWaveformStore.setState((s) => ({ waves: { ...waves, ...s.waves } }));
 }

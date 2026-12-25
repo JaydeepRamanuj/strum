@@ -1,13 +1,15 @@
 import { ChevronDown, ListMusic, ListPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Cover } from '@/components/Cover';
 import { textLinkClass } from '@/components/fieldStyles';
 import { IconButton } from '@/components/IconButton';
 import { AddToPlaylistDialog } from '@/features/playlists/AddToPlaylistDialog';
+import { episodeLine } from '@/features/podcasts/episodeSongs';
 import { formatDuration } from '@/lib/formatters';
+import { NowPlayingEpisode } from './NowPlayingEpisode';
 import { PlaybackControls } from './PlaybackControls';
 import { SeekBar } from './SeekBar';
+import { SongCover } from './SongCover';
 import { SongFacts } from './SongFacts';
 import { usePlayerStore } from './playerStore';
 import { useQueuePanel } from './useQueuePanel';
@@ -20,6 +22,7 @@ export function NowPlayingPage() {
   const place = usePlayerStore((s) =>
     s.queue.length > 1 && s.roomId === null ? `, ${s.index + 1} of ${s.queue.length}` : '',
   );
+  const podcast = song?.podcast;
   const source = usePlayerStore((s) => s.source);
   const roomId = usePlayerStore((s) => s.roomId);
   const needsTap = usePlayerStore((s) => s.needsTap);
@@ -43,7 +46,11 @@ export function NowPlayingPage() {
         <p className="min-w-0 truncate text-xs text-muted">
           {roomId
             ? `Live in ${source?.name ?? 'a room'}`
-            : `${source?.name ?? 'Now playing'}${place}`}
+            : podcast
+              ? podcast.kind === 'series'
+                ? `Part ${podcast.part} of ${podcast.parts}`
+                : 'Single episode'
+              : `${source?.name ?? 'Now playing'}${place}`}
         </p>
         <IconButton
           label={queueOpen ? 'Hide queue' : 'Show queue'}
@@ -54,9 +61,8 @@ export function NowPlayingPage() {
         />
       </div>
 
-      <Cover
-        src={song?.coverUrl}
-        seed={song?.id}
+      <SongCover
+        song={song}
         rounded="md"
         className="mx-auto mt-3 mb-5 w-full max-w-[min(100%,44dvh)] md:max-w-[min(100%,56dvh)]"
       />
@@ -68,21 +74,29 @@ export function NowPlayingPage() {
               {song?.title ?? 'Nothing playing'}
             </h1>
             <p className="mt-1 truncate text-[0.9375rem] text-muted">
-              {!song
-                ? 'Pick a song from your library'
-                : needsTap
-                  ? 'Tap play to start'
-                  : [song.artist, song.album].filter(Boolean).join(', ')}
+              {!song ? (
+                'Pick a song from your library'
+              ) : needsTap ? (
+                'Tap play to start'
+              ) : podcast ? (
+                <Link to={`/podcast/${podcast.id}`} className="underline-offset-3 hover:underline">
+                  {podcast.kind === 'series' ? podcast.title : episodeLine(song)}
+                </Link>
+              ) : (
+                [song.artist, song.album].filter(Boolean).join(', ')
+              )}
             </p>
           </div>
-          <IconButton
-            label="Add to playlist"
-            size="lg"
-            className="border border-border text-fg!"
-            icon={<ListPlus className="size-5" />}
-            disabled={!song}
-            onClick={() => setAddingToPlaylist(true)}
-          />
+          {!podcast && (
+            <IconButton
+              label="Add to playlist"
+              size="lg"
+              className="border border-border text-fg!"
+              icon={<ListPlus className="size-5" />}
+              disabled={!song}
+              onClick={() => setAddingToPlaylist(true)}
+            />
+          )}
         </div>
 
         <SeekBar seek={seek} bars={78} className="mt-4.5 h-16" />
@@ -103,7 +117,7 @@ export function NowPlayingPage() {
             </Link>
           </p>
         )}
-        {song && <SongFacts song={song} />}
+        {song && (podcast ? <NowPlayingEpisode song={song} /> : <SongFacts song={song} />)}
       </div>
 
       {addingToPlaylist && song && (

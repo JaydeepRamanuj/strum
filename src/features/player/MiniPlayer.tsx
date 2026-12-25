@@ -1,7 +1,8 @@
 import { Pause, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Cover } from '@/components/Cover';
 import { IconButton } from '@/components/IconButton';
+import { episodeLine } from '@/features/podcasts/episodeSongs';
+import { SongCover } from './SongCover';
 import { usePlayerStore } from './playerStore';
 import { Waveform } from './Waveform';
 
@@ -24,11 +25,15 @@ export function MiniPlayer() {
         aria-label={`Open now playing: ${song.title}`}
         className="flex min-w-0 flex-1 items-center gap-3"
       >
-        <Cover src={song.coverUrl} seed={song.id} className="size-9.5" />
+        <SongCover song={song} className="size-9.5" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{song.title}</p>
           <p className="truncate text-xs text-muted">
-            {needsTap ? 'Tap play to start' : [song.artist, roomName].filter(Boolean).join(' · ')}
+            {needsTap
+              ? 'Tap play to start'
+              : [song.podcast ? episodeLine(song) : song.artist, roomName]
+                  .filter(Boolean)
+                  .join(' · ')}
           </p>
         </div>
         <Waveform

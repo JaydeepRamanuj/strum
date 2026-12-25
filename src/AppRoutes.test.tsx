@@ -186,6 +186,8 @@ describe('app shell (signed in)', () => {
     ['/search', 'Search'],
     ['/discover', 'Discover'],
     ['/rooms', 'Rooms'],
+    ['/podcasts', 'Podcasts'],
+    ['/podcasts/upload', 'Upload'],
     ['/trending', 'Trending'],
     ['/top', 'Trending'],
     ['/playlist/p1', 'Road trip'],
@@ -220,6 +222,13 @@ describe('app shell (signed in)', () => {
     renderAt('/discover/playlist/nope');
     expect(
       await screen.findByRole('heading', { name: "This playlist isn't shared any more" }),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when a podcast is gone', async () => {
+    renderAt('/podcast/nope');
+    expect(
+      await screen.findByRole('heading', { name: "This podcast isn't here any more" }),
     ).toBeInTheDocument();
   });
 

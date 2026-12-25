@@ -18,6 +18,7 @@ import { LIBRARY_SOURCE, usePlayerStore } from '@/features/player/playerStore';
 import { PlaylistCard } from '@/features/playlists/PlaylistCard';
 import { resolvePlaylistSongs } from '@/features/playlists/resolvePlaylistSongs';
 import { usePlaylists } from '@/features/playlists/usePlaylists';
+import { HomePodcasts } from '@/features/podcasts/HomePodcasts';
 import { useOnlineStatus } from '@/features/pwa/useOnlineStatus';
 import { LiveRoomStrip } from '@/features/rooms/LiveRoomStrip';
 import { useLiveRooms } from '@/features/rooms/useLiveRooms';
@@ -122,6 +123,8 @@ export function HomePage() {
           </Link>
         </div>
       )}
+
+      <HomePodcasts />
 
       {empty ? (
         <EmptyState

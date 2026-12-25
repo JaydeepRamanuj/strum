@@ -39,6 +39,8 @@ const { softDeleteSongs, setSongsPublic, sampleSongs } = vi.hoisted(() => {
 });
 
 // Playlists and folders are not used by these tests; empty lists keep Firebase out of them.
+// Podcasts stay empty; this keeps Firebase out of the test.
+vi.mock('@/features/podcasts/podcastApi', () => ({}));
 vi.mock('@/features/playlists/playlistApi', () => ({
   subscribePlaylists: (_uid: string, onNext: (p: unknown[]) => void) => {
     onNext([]);
