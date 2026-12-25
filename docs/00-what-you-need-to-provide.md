@@ -75,8 +75,8 @@ Defaults are in **bold** — if you don't answer I'll use them.
 | # | Question | Options |
 |---|---|---|
 | 1 | App name shown in UI and on phone home screen | **Strum** / other |
-| 2 | Theme | **Dark only** / dark + light toggle |
-| 3 | Accent colour | **Emerald** / give me a hex |
+| 2 | Theme | ~~Dark only~~ Many palettes, dark and light, chosen in Settings (phase 14) |
+| 3 | Accent colour | **Emerald** is the default palette |
 | 4 | Max upload size per file | **50 MB** / other (≤100 MB) |
 | 5 | Streaming quality | **128 kbps transcode** (saves bandwidth) / original file |
 | 6 | Nested folders | **Yes, one level of nesting** / flat folders only / unlimited |

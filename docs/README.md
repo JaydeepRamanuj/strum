@@ -36,6 +36,8 @@ Playlists can be made public too (see [phase-8-public-playlists-discover.md](pha
 | [phase-11-trending-and-pins.md](phase-11-trending-and-pins.md) | Trending (everyone's plays), Recently played, pinned playlists |
 | [phase-12-collaborative-playlists.md](phase-12-collaborative-playlists.md) | Friends can add songs to a public playlist |
 | [phase-13-rooms.md](phase-13-rooms.md) | Rooms: listen together, with requests |
+| [phase-14-studio-redesign.md](phase-14-studio-redesign.md) | The Studio design on every page, with themes (in progress) |
+| [design/](design/preview/README.md) | The approved prototype, and a way to run the app with sample data |
 
 Phases are sequential; each one ends with a working, testable app.
 
