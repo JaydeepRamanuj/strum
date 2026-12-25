@@ -69,6 +69,21 @@ export function stopSession(session: RoomSession, nowMs: number): RoomSession {
   return { ...now, songs: now.songs.slice(0, 1), closing: true };
 }
 
+/**
+ * Keeps a stopped room open while its last song is still playing. `dropped` are the songs that were
+ * waiting when it was stopped; they go back in the queue.
+ */
+export function reopenSession(
+  session: RoomSession,
+  dropped: RoomSong[],
+  nowMs: number,
+): RoomSession {
+  if (!isLive(session, nowMs)) {
+    throw new ValidationError('The last song has ended. Add songs and start the room again.');
+  }
+  return addSongs({ ...session, closing: false }, dropped, nowMs);
+}
+
 /** Adds songs at the end. A song that is playing or already waiting isn't added again. */
 export function addSongs(session: RoomSession, added: RoomSong[], nowMs: number): RoomSession {
   const now = currentSession(session, nowMs);
