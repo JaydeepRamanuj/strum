@@ -124,7 +124,7 @@ export function HomePage() {
           </section>
         )}
 
-        {/* Downloads matter only offline (they're always in Library); Top songs has no mobile tab. */}
+        {/* Downloads matter only offline (they're always in Library); Trending has no mobile tab. */}
         <div className={online ? 'space-y-2 md:hidden' : 'space-y-2'}>
           {!online && (
             <Link
@@ -141,11 +141,16 @@ export function HomePage() {
               <ChevronRight className="size-4 text-muted" aria-hidden />
             </Link>
           )}
-          <Link to="/top" className="flex items-center gap-3 rounded-xl bg-surface-2 p-3 md:hidden">
+          <Link
+            to="/trending"
+            className="flex items-center gap-3 rounded-xl bg-surface-2 p-3 md:hidden"
+          >
             <TrendingUp className="size-5 text-accent" aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">Top songs</span>
-              <span className="block truncate text-xs text-muted">Your 10 most played</span>
+              <span className="block text-sm font-medium">Trending</span>
+              <span className="block truncate text-xs text-muted">
+                What everyone is playing this week
+              </span>
             </span>
             <ChevronRight className="size-4 text-muted" aria-hidden />
           </Link>

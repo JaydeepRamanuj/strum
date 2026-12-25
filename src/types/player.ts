@@ -1,6 +1,7 @@
 /** Where the current queue came from, shown as "Playing from …". */
 export interface PlaySource {
-  type: 'library' | 'playlist' | 'search' | 'discover' | 'top' | 'downloads';
+  type:
+    'library' | 'playlist' | 'search' | 'discover' | 'trending' | 'top' | 'recent' | 'downloads';
   id?: string;
   name: string;
 }

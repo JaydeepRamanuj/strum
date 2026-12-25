@@ -42,13 +42,15 @@ export interface SongRowProps {
   onTogglePublic?: () => void;
   /** Extra line after the artist, e.g. "Shared by Rahul" in Discover. */
   byline?: string;
+  /** Shown at the end of the row instead of the song's length, e.g. "12 plays" (phones too). */
+  trailing?: string;
   /** Adds "Add to playlist" to the row menu. */
   onAddToPlaylist?: () => void;
   /** Adds "Remove from playlist" to the row menu (playlist page only). */
   onRemoveFromPlaylist?: () => void;
   /** Shown before the cover, e.g. a drag handle on the playlist page. */
   dragHandle?: ReactNode;
-  /** Position in a ranked list (Top songs), shown before the cover. */
+  /** Position in a ranked list (Trending), shown before the cover. */
   rank?: number;
   rowRef?: Ref<HTMLLIElement>;
   rowStyle?: CSSProperties;
@@ -68,6 +70,7 @@ export function SongRow({
   onDelete,
   onTogglePublic,
   byline,
+  trailing,
   onAddToPlaylist,
   onRemoveFromPlaylist,
   dragHandle,
@@ -106,8 +109,13 @@ export function SongRow({
         </p>
         <p className="truncate text-xs text-muted">{subtitle || '—'}</p>
       </div>
-      <span className="hidden text-xs text-muted tabular-nums sm:block">
-        {formatDuration(song.durationSec)}
+      <span
+        className={clsx(
+          'shrink-0 text-xs text-muted tabular-nums',
+          trailing === undefined && 'hidden sm:block',
+        )}
+      >
+        {trailing ?? formatDuration(song.durationSec)}
       </span>
     </>
   );

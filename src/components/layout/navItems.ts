@@ -14,5 +14,5 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/search', label: 'Search', icon: Search },
   { to: '/discover', label: 'Discover', icon: Compass },
   { to: '/library', label: 'Library', icon: Library },
-  { to: '/top', label: 'Top songs', icon: TrendingUp, desktopOnly: true },
+  { to: '/trending', label: 'Trending', icon: TrendingUp, desktopOnly: true },
 ];

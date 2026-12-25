@@ -10,13 +10,18 @@ import type { PublicSong } from './publicSongs';
 interface DiscoverSongListProps {
   songs: PublicSong[];
   source: PlaySource;
+  /** Numbers the rows (Trending). */
+  ranked?: boolean;
+  /** Text at the end of each row instead of the song's length, e.g. "12 plays". */
+  trailing?: (song: PublicSong) => string;
 }
 
 /**
  * Rows for public songs: play, queue and add to a playlist for everyone; edit and make private
- * for the owner; edit for an admin. Used by the Songs tab and by playlist and artist pages.
+ * for the owner; edit for an admin. Used by the Songs tab and by playlist and artist pages, and
+ * by Trending.
  */
-export function DiscoverSongList({ songs, source }: DiscoverSongListProps) {
+export function DiscoverSongList({ songs, source, ranked, trailing }: DiscoverSongListProps) {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
   const currentId = usePlayerStore((s) => s.queue[s.index]?.id);
@@ -34,6 +39,8 @@ export function DiscoverSongList({ songs, source }: DiscoverSongListProps) {
             <SongRow
               key={song.id}
               song={song}
+              rank={ranked ? i + 1 : undefined}
+              trailing={trailing?.(song)}
               selectMode={false}
               selected={false}
               isCurrent={song.id === currentId}

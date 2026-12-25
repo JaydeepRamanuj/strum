@@ -27,11 +27,10 @@ vi.mock('@/features/discover/publicPlaylistApi', () => ({
   },
 }));
 
-// Top songs: no plays yet, and recording one goes nowhere.
+// Play stats: no plays yet, and recording one goes nowhere.
 vi.mock('@/features/stats/playStatsApi', () => ({
-  TOP_FETCH: 25,
   recordPlay: () => Promise.resolve(),
-  subscribePlayStats: (_uid: string, onNext: (stats: []) => void) => {
+  subscribePlayStats: (_uid: string, _by: string, onNext: (stats: []) => void) => {
     onNext([]);
     return () => undefined;
   },
@@ -140,7 +139,8 @@ describe('app shell (signed in)', () => {
     ['/upload', 'Upload'],
     ['/search', 'Search'],
     ['/discover', 'Discover'],
-    ['/top', 'Top songs'],
+    ['/trending', 'Trending'],
+    ['/top', 'Trending'],
     ['/playlist/p1', 'Road trip'],
     ['/folder/f1', 'Workout'],
     ['/now-playing', 'Nothing playing'],
@@ -206,6 +206,14 @@ describe('app shell (signed in)', () => {
   it('sends the old /downloads address to the Library view', async () => {
     renderAt('/downloads');
     expect(await screen.findByRole('heading', { name: 'No downloads yet' })).toBeInTheDocument();
+  });
+
+  it('sends the old /top address to the My top songs tab', async () => {
+    renderAt('/top');
+    expect(await screen.findByRole('tab', { name: 'My top songs' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   it('sends a signed-in user away from /login', () => {

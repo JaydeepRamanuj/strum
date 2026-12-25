@@ -28,7 +28,7 @@ const NowPlayingPage = named(() => import('@/features/player/NowPlayingPage'), '
 const PlaylistPage = named(() => import('@/features/playlists/PlaylistPage'), 'PlaylistPage');
 const SearchPage = named(() => import('@/features/search/SearchPage'), 'SearchPage');
 const SettingsPage = named(() => import('@/features/settings/SettingsPage'), 'SettingsPage');
-const TopSongsPage = named(() => import('@/features/stats/TopSongsPage'), 'TopSongsPage');
+const TrendingPage = named(() => import('@/features/stats/TrendingPage'), 'TrendingPage');
 const UploadPage = named(() => import('@/features/upload/UploadPage'), 'UploadPage');
 
 export function AppRoutes() {
@@ -58,7 +58,8 @@ export function AppRoutes() {
           <Route path="discover" element={<DiscoverPage />} />
           <Route path="discover/playlist/:id" element={<DiscoverPlaylistPage />} />
           <Route path="discover/artist/:key" element={<DiscoverArtistPage />} />
-          <Route path="top" element={<TopSongsPage />} />
+          <Route path="trending" element={<TrendingPage />} />
+          <Route path="top" element={<Navigate to="/trending?tab=mine" replace />} />
           <Route path="downloads" element={<Navigate to="/library?view=downloads" replace />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="playlist/:id" element={<PlaylistPage />} />
