@@ -103,13 +103,14 @@ describe('podcasts in the player', () => {
   it('never shows a new episode at the old one’s position', () => {
     const seen: string[] = [];
     store().playList(parts, 0, source);
-    emit({ type: 'time', positionSec: 990, durationSec: 1000 });
+    emit({ type: 'time', positionSec: 990, durationSec: 995 });
     const stop = usePlayerStore.subscribe((s) =>
-      seen.push(`${s.queue[s.index].id}@${s.positionSec}`),
+      seen.push(`${s.queue[s.index].id}@${s.positionSec}/${s.durationSec}`),
     );
     emit({ type: 'ended' });
     stop();
-    expect(seen).not.toContain('b@990');
+    expect(seen.filter((x) => x.startsWith('b@'))).not.toHaveLength(0);
+    expect(seen.filter((x) => x.startsWith('b@') && x !== 'b@0/1000')).toEqual([]);
   });
 
   it('stops after the last part even with repeat on', () => {

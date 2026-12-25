@@ -347,9 +347,10 @@ function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh
 }
 
 function goTo(index: number, mode: LoadMode = 'fresh'): void {
-  const startAt = startOf(get().queue[index]);
-  // Together, so that nobody sees the new song at the old one's position.
-  set({ index, positionSec: startAt });
+  const song = get().queue[index];
+  const startAt = startOf(song);
+  // Together, so that nobody sees the new song with the old one's position or length.
+  set({ index, positionSec: startAt, durationSec: song?.durationSec ?? 0 });
   loadCurrent(startAt, true, mode);
 }
 
@@ -669,6 +670,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
       originalQueue: [...songs],
       index: shuffle ? 0 : start,
       positionSec: startAt,
+      durationSec: songs[start].durationSec,
       source,
       roomId: null,
     });

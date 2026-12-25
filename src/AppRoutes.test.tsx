@@ -38,6 +38,19 @@ vi.mock('@/features/discover/pinApi', () => ({
   },
 }));
 
+// Podcasts: none yet.
+vi.mock('@/features/podcasts/podcastApi', () => {
+  const none = (value: unknown) => (onNext: (value: unknown) => void) => {
+    onNext(value);
+    return () => undefined;
+  };
+  return {
+    subscribePodcasts: (_uid: string, onNext: (v: unknown) => void) => none([])(onNext),
+    subscribePublicPodcasts: none([]),
+    subscribeProgress: (_uid: string, onNext: (v: unknown) => void) => none({})(onNext),
+  };
+});
+
 // Rooms: none yet, and the clock is never compared with a server.
 vi.mock('@/features/rooms/clockApi', () => ({
   writeClock: () => Promise.reject(new Error('offline')),
