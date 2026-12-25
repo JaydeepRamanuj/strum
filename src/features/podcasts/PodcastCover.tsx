@@ -17,10 +17,20 @@ export function PodcastCover({ podcast, small = false, className }: PodcastCover
     <div className={clsx('relative shrink-0', small ? 'pt-[5px]' : 'pt-[9px]', className)}>
       {podcast.kind === 'series' && (
         <>
-          <span aria-hidden className={clsx(sheet, 'inset-x-[13%] top-0 bg-fg/15')} />
           <span
             aria-hidden
-            className={clsx(sheet, 'inset-x-[6.5%] bg-fg/25', small ? 'top-[2.5px]' : 'top-1')}
+            className={clsx(
+              sheet,
+              'inset-x-[13%] top-0 bg-[color-mix(in_oklab,var(--p-fg)_16%,var(--p-bg))]',
+            )}
+          />
+          <span
+            aria-hidden
+            className={clsx(
+              sheet,
+              'inset-x-[6.5%] bg-[color-mix(in_oklab,var(--p-fg)_30%,var(--p-bg))]',
+              small ? 'top-[2.5px]' : 'top-1',
+            )}
           />
         </>
       )}

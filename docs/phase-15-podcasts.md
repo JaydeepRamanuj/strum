@@ -68,6 +68,12 @@ users/{uid}/podcastProgress/{podcastId}   ← only this user sees it; also for f
 - Previous goes to the previous part and never rewinds an episode to its start by accident. New: back
   and forward 15 s.
 
+## Details settled while building
+- "Play next" on a song during a series plays it right after the current part; the parts stay in order.
+- Editing a series updates the queue of whoever is playing it, around the current part.
+- The upload carries on while the user moves around the app; if a file fails, only that one is sent again.
+- The prototype's speed button isn't in the app yet (phase 16).
+
 ## Tasks
 1. Types, progress logic (what to continue, what comes first), data API, rules, data model.
 2. Player: start at a saved place, no shuffle or repeat, streaming, errors, queue panel, controls.

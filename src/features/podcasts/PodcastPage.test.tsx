@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePlayerStore } from '@/features/player/playerStore';
@@ -138,6 +138,14 @@ describe('a series', () => {
 });
 
 describe('a single episode', () => {
+  it('offers to listen again once it has been heard to the end', () => {
+    show(series(['a'], { kind: 'single' }), { w1: progress({ a: 'done' }, 'a') });
+    fireEvent.click(button('Listen again'));
+    expect(button('Pause')).toBeInTheDocument();
+    act(() => usePlayerStore.setState({ isPlaying: false, positionSec: 1000, durationSec: 1000 }));
+    expect(button('Listen again')).toBeInTheDocument();
+  });
+
   it('has no parts or order', () => {
     show(series(['a'], { kind: 'single', title: 'Cooking', description: 'All of it.' }));
     expect(screen.getByText('Single episode')).toBeInTheDocument();

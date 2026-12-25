@@ -17,7 +17,7 @@ export function ContinueList({ podcasts }: { podcasts: Podcast[] }) {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
 
   return (
-    <ul className="grid border-b border-border @min-[41rem]/main:grid-cols-2">
+    <ul className="grid grid-cols-1 border-b border-border @min-[41rem]/main:grid-cols-2">
       {podcasts.map((podcast) => {
         const own = progress?.[podcast.id];
         // While one of its episodes is loaded, that is the one to show.

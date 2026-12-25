@@ -22,8 +22,8 @@ export function EpisodeProgressBar({
   return (
     <span
       aria-hidden
-      className={clsx('block min-w-[3px] basis-0 overflow-hidden rounded-xs bg-border', className)}
-      style={grow === undefined ? undefined : { flexGrow: grow }}
+      className={clsx('block min-w-[3px] overflow-hidden rounded-xs bg-border', className)}
+      style={grow === undefined ? undefined : { flexGrow: grow, flexBasis: 0 }}
     >
       <span className="block h-full bg-accent" style={{ width: `${heard * 100}%` }} />
     </span>

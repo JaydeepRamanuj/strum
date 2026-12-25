@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { useSortable } from '@dnd-kit/sortable';
 import { GripVertical, X } from 'lucide-react';
 import { IconButton } from '@/components/IconButton';
-import { formatDuration } from '@/lib/formatters';
+import { formatDuration, formatTotalDuration } from '@/lib/formatters';
 import type { Song } from '@/types/song';
 import { SongCover } from './SongCover';
 
@@ -56,10 +56,12 @@ export function QueueRow({ id, song, note, readOnly = false, onRemove }: QueueRo
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{song.title}</p>
         <p className="truncate text-xs text-muted">
-          {[song.artist, note].filter(Boolean).join(' · ')}
+          {song.podcast
+            ? formatTotalDuration(Math.max(60, song.durationSec))
+            : [song.artist, note].filter(Boolean).join(' · ')}
         </p>
       </div>
-      {readOnly ? (
+      {song.podcast ? null : readOnly ? (
         <span className="pr-1.5 text-xs text-muted tabular-nums">
           {formatDuration(song.durationSec)}
         </span>

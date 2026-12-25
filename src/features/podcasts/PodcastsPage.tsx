@@ -26,7 +26,7 @@ export function PodcastsPage() {
       <PageHeader
         title="Podcasts"
         subtitle="Series and single episodes to learn from"
-        actions={!loading && !none && create}
+        actions={!loading && (!none || error) && create}
       />
       {loading && (
         <div className="flex justify-center py-16">

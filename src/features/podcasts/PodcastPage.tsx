@@ -47,6 +47,9 @@ export function PodcastPage() {
   const progress = usePodcastStore((s) => s.progress?.[id ?? '']);
   const loaded = usePlayerStore(loadedEpisodeId);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const ended = usePlayerStore(
+    (s) => !s.isPlaying && s.durationSec > 0 && s.positionSec >= s.durationSec - 1,
+  );
   const [reordering, setReordering] = useState(false);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
@@ -82,16 +85,18 @@ export function PodcastPage() {
   const current = episodes.find((e) => e.id === loaded);
   const started = isStarted(podcast, progress);
   const finished = isFinished(podcast, progress);
-  const next = current ?? nextEpisode(podcast, progress);
+  // Once everything has been heard to the end, the button starts over.
+  const active = finished && ended ? undefined : current;
+  const next = active ?? nextEpisode(podcast, progress);
   const skipped = current && skippedEpisode(podcast, progress, current.id);
   const partOf = (e: Episode) => episodes.indexOf(e) + 1;
   const total = formatMinutes(episodes.reduce((sum, e) => sum + e.durationSec, 0));
 
   const playLabel = () => {
     if (current && isPlaying) return 'Pause';
-    if (finished && !current) return 'Listen again';
+    if (finished && !active) return 'Listen again';
     if (!series) return started ? 'Continue' : 'Play';
-    return started || current ? `Continue part ${next ? partOf(next) : 1}` : 'Start with part 1';
+    return started || active ? `Continue part ${next ? partOf(next) : 1}` : 'Start with part 1';
   };
 
   const remove = async () => {
