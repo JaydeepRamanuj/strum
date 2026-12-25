@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { ArrowRight, CornerDownLeft, Search } from 'lucide-react';
+import { CornerDownLeft, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -102,7 +102,7 @@ function QuickSearchDialog({ onClose }: { onClose: () => void }) {
           note: 'Playlist',
         };
       case 'page':
-        return { image: <ArrowRight className="size-4" aria-hidden />, title: item.label };
+        return { image: <item.icon className="size-4" aria-hidden />, title: item.label };
       case 'search':
         return {
           image: <Search className="size-4" aria-hidden />,

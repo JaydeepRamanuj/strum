@@ -36,7 +36,7 @@ Playlists can be made public too (see [phase-8-public-playlists-discover.md](pha
 | [phase-11-trending-and-pins.md](phase-11-trending-and-pins.md) | Trending (everyone's plays), Recently played, pinned playlists |
 | [phase-12-collaborative-playlists.md](phase-12-collaborative-playlists.md) | Friends can add songs to a public playlist |
 | [phase-13-rooms.md](phase-13-rooms.md) | Rooms: listen together, with requests |
-| [phase-14-studio-redesign.md](phase-14-studio-redesign.md) | The Studio design on every page, with themes (in progress) |
+| [phase-14-studio-redesign.md](phase-14-studio-redesign.md) | The Studio design on every page, with themes |
 | [design/](design/preview/README.md) | The approved prototype, and a way to run the app with sample data |
 
 Phases are sequential; each one ends with a working, testable app.
@@ -68,7 +68,10 @@ Phases are sequential; each one ends with a working, testable app.
 | Concern | Choice | Why |
 |---|---|---|
 | Build | Vite 8 + React 19 + TypeScript 6 | Fast, simple, static output (TS pinned to ~6.0 because typescript-eslint does not support TS 7 yet) |
-| Styling | Tailwind CSS 4 (CSS-first `@theme` tokens in `src/index.css`) | Quick to build a consistent dark music-app UI |
+| Styling | Tailwind CSS 4 (CSS-first `@theme` tokens in `src/index.css`) | One set of colour tokens for every page |
+| Font | Geist (`@fontsource-variable/geist`, Latin alphabets) | Served with the app, so it works offline; other scripts use the device's fonts |
+| Themes | 13 palettes plus "From the cover", in `src/features/theme/`; saved on the device | A palette is one entry in `palettes.ts`; components never name a colour |
+| Waveforms | Read from the loudness in each MP3 frame as a song downloads (`src/features/player/waveform.ts`); kept on the device | No extra data or rules; a plain bar until the song has downloaded once |
 | Routing | React Router | Standard |
 | Player / UI state | Zustand | Tiny, works outside React render cycle (needed for audio) |
 | Server data | Firestore `onSnapshot` + small custom hooks | Live updates across devices, offline cache |
@@ -247,7 +250,7 @@ strum/
 │  │  ├─ auth/                 ← AuthProvider, useAuth, LoginPage, RequireAuth
 │  │  ├─ library/              ← songs list, song row, song actions
 │  │  ├─ upload/               ← upload queue, metadata extraction, UploadPage
-│  │  ├─ player/               ← audio engine, store, MiniPlayer, NowPlaying, Queue
+│  │  ├─ player/               ← audio engine, store, waveforms, player bar, mini player, Now Playing, queue
 │  │  ├─ playlists/            ← playlist list/detail/edit, add-to-playlist dialog
 │  │  ├─ folders/              ← folder tree, folder CRUD
 │  │  ├─ discover/             ← public songs: Discover page, publicSongs reader, helpers
@@ -256,7 +259,8 @@ strum/
 │  │  ├─ rooms/                ← listening rooms: timeline, session (follows a room), list and room page
 │  │  ├─ settings/             ← account and storage, deleted files; admin duplicate check
 │  │  ├─ stats/                ← play counting and the Trending page (everyone, my top songs, recently played)
-│  │  └─ search/
+│  │  ├─ theme/                ← palettes, the palette picker, colours from the cover
+│  │  └─ search/               ← Search page and quick search (⌘K / Ctrl K)
 │  ├─ components/              ← shared UI (Button, Modal, Menu, Toast, Cover, …)
 │  ├─ lib/                     ← firestore helpers, formatters, keywords
 │  └─ types/                   ← Song, Playlist, Folder, …

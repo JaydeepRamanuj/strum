@@ -8,10 +8,18 @@ interface SongPickListProps {
   onToggle: (id: string) => void;
   /** No more can be picked; picked ones can still be let go. */
   full?: boolean;
+  /** Says which songs are private, where picking one makes it public. */
+  markPrivate?: boolean;
 }
 
 /** Songs to tick, in a dialog. */
-export function SongPickList({ songs, picked, onToggle, full = false }: SongPickListProps) {
+export function SongPickList({
+  songs,
+  picked,
+  onToggle,
+  full = false,
+  markPrivate = false,
+}: SongPickListProps) {
   return (
     <ul className="-mx-2.5 max-h-[48dvh] overflow-y-auto">
       {songs.map((song) => {
@@ -30,7 +38,10 @@ export function SongPickList({ songs, picked, onToggle, full = false }: SongPick
               <Cover src={song.coverUrl} seed={song.id} className="size-9.5" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{song.title}</span>
-                <span className="block truncate text-xs text-muted">{song.artist}</span>
+                <span className="block truncate text-xs text-muted">
+                  {song.artist}
+                  {markPrivate && !song.isPublic && !song.owner && ', private'}
+                </span>
               </span>
             </button>
           </li>

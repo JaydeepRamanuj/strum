@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Button } from './Button';
 import { inputClass, labelClass } from './fieldStyles';
 import { Modal } from './Modal';
@@ -26,6 +26,7 @@ export function NamePromptModal({
   submitLabel,
   onSubmit,
 }: NamePromptModalProps) {
+  const formId = useId();
   const [name, setName] = useState(initialValue);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,12 +47,25 @@ export function NamePromptModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={title}>
-      <form onSubmit={submit} className="space-y-3">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={busy || !name.trim()}>
+            {submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="space-y-3">
         <label className="block">
           <span className={labelClass}>{label}</span>
           <input
-            autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={150}
@@ -63,14 +77,6 @@ export function NamePromptModal({
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy || !name.trim()}>
-            {submitLabel}
-          </Button>
-        </div>
       </form>
     </Modal>
   );

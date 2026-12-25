@@ -12,6 +12,6 @@ npx vite --config docs/design/preview/vite.config.mjs      # http://localhost:51
 node docs/design/preview/smoke.mjs <output folder> [song.mp3]
 ```
 
-`smoke.mjs` opens every page at 1440 and 375 px, saves screenshots, and reports errors and sideways
+`smoke.mjs` opens every page at 1440, 375 and 320 px, saves screenshots, and reports errors and sideways
 scrolling. It needs Playwright with Chromium. Give it an MP3 to have songs really play (and draw their
 waveform). In the browser, add `?empty` for an empty library, or `?auth=signedOut` / `?auth=notAllowed`.

@@ -6,11 +6,11 @@ import { textLinkClass } from '@/components/fieldStyles';
 import { IconButton } from '@/components/IconButton';
 import { AddToPlaylistDialog } from '@/features/playlists/AddToPlaylistDialog';
 import { formatDuration } from '@/lib/formatters';
-import { isWideScreen } from '@/lib/mediaQuery';
 import { PlaybackControls } from './PlaybackControls';
 import { SeekBar } from './SeekBar';
 import { SongFacts } from './SongFacts';
 import { usePlayerStore } from './playerStore';
+import { useQueuePanel } from './useQueuePanel';
 import { useSeek } from './useSeek';
 
 /** The current song, large. Fills the screen on phones; sits in the page area on wider screens. */
@@ -23,19 +23,12 @@ export function NowPlayingPage() {
   const source = usePlayerStore((s) => s.source);
   const roomId = usePlayerStore((s) => s.roomId);
   const needsTap = usePlayerStore((s) => s.needsTap);
-  const queueOpen = usePlayerStore((s) => s.queueOpen);
-  const setQueueOpen = usePlayerStore((s) => s.setQueueOpen);
+  const [queueOpen, setQueueOpen] = useQueuePanel();
   const seek = useSeek();
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
 
-  // On phones the queue is a sheet over this page. Close it when leaving, or it would stay over the
-  // page underneath.
-  useEffect(
-    () => () => {
-      if (!isWideScreen()) setQueueOpen(false);
-    },
-    [setQueueOpen],
-  );
+  // Closed again for the next visit.
+  useEffect(() => () => usePlayerStore.getState().setNowPlayingQueueOpen(false), []);
 
   return (
     <div className="mx-auto flex min-h-full max-w-[1100px] flex-col px-5 pt-[max(env(safe-area-inset-top),0.875rem)] pb-[max(env(safe-area-inset-bottom),1.625rem)] md:grid md:grid-cols-2 md:grid-rows-[auto_1fr] md:items-center md:gap-x-11 md:px-10 md:pb-10">
@@ -63,7 +56,7 @@ export function NowPlayingPage() {
 
       <Cover
         src={song?.coverUrl}
-        seed={song?.id ?? 'nothing-playing'}
+        seed={song?.id}
         rounded="md"
         className="mx-auto mt-3 mb-5 w-full max-w-[min(100%,44dvh)] md:max-w-[min(100%,56dvh)]"
       />

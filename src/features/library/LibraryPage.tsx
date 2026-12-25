@@ -249,7 +249,7 @@ export function LibraryPage() {
           {visible.length === 0 ? (
             <p className="px-4 py-7 text-center text-muted">No songs match “{query}”.</p>
           ) : (
-            <SongList>
+            <SongList lead={selectMode}>
               {visible.map((song, i) => (
                 <SongRow
                   key={song.id}

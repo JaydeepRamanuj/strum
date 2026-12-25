@@ -152,7 +152,13 @@ export function SongPickerDialog({
               </button>
             )}
           </div>
-          <SongPickList songs={candidates} picked={picked} onToggle={toggle} full={full} />
+          <SongPickList
+            songs={candidates}
+            picked={picked}
+            onToggle={toggle}
+            full={full}
+            markPrivate
+          />
         </>
       )}
 

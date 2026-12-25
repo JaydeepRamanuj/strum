@@ -22,7 +22,9 @@ export function RoomsPage() {
   const { data, loading, error } = useRooms(me?.uid ?? null);
   const [creating, setCreating] = useState(false);
 
-  const rooms = [...(data ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  // The user's own room comes first in its group.
+  const own = (room: Room) => Number(room.ownerUid === me?.uid);
+  const rooms = [...(data ?? [])].sort((a, b) => own(b) - own(a) || a.name.localeCompare(b.name));
   const live = rooms.filter((r) => isLive(r, nowMs));
   const closed = rooms.filter((r) => !isLive(r, nowMs));
   const hasRoom = rooms.some((r) => r.ownerUid === me?.uid);

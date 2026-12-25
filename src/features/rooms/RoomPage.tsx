@@ -103,7 +103,9 @@ export function RoomPage() {
   const session = currentSession(room, nowMs);
   const waiting = requests ?? [];
   const myRequests = waiting.filter((r) => r.uid === me.uid);
-  const here = activeListeners(listeners ?? [], nowMs);
+  const isHost = (l: { uid: string }) => l.uid === room.ownerUid;
+  const present = activeListeners(listeners ?? [], nowMs);
+  const here = [...present.filter(isHost), ...present.filter((l) => !isHost(l))];
 
   /** Saves a change to the music, worked out from the room as it is right now. */
   const change = async (edit: (session: RoomSession, now: number) => RoomSession) => {
@@ -248,7 +250,7 @@ export function RoomPage() {
                   title={l.uid === me.uid ? 'You' : l.name}
                   className={clsx(
                     'grid size-8 place-items-center rounded-lg border font-medium',
-                    l.uid === room.ownerUid
+                    isHost(l)
                       ? 'border-transparent bg-accent text-accent-fg'
                       : 'border-border bg-surface text-fg',
                   )}

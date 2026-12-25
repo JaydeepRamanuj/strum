@@ -245,7 +245,7 @@ export function PlaylistPage() {
           title="This playlist is empty"
           description="Add songs from your library, or use “Add to playlist” on any song."
           action={
-            <Button variant="secondary" onClick={() => setAddingSongs(true)}>
+            <Button onClick={() => setAddingSongs(true)}>
               <Plus aria-hidden />
               Add songs
             </Button>

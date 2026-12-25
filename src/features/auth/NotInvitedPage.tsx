@@ -13,15 +13,14 @@ export function NotInvitedPage() {
         <div>
           <h1 className="text-[1.625rem]">You're not on the list</h1>
           <p className="mt-2 text-base text-pretty text-muted">
-            Strum is invite-only.
+            Strum is invite-only
             {user?.email && (
               <>
-                {' '}
-                <span className="font-medium break-all text-fg">{user.email}</span> hasn't been
-                added yet.
+                , and <span className="[overflow-wrap:anywhere] text-fg">{user.email}</span> hasn't
+                been added yet
               </>
-            )}{' '}
-            Enter an invite code from a friend, or sign in with a different Google account.
+            )}
+            . Enter an invite code from a friend, or sign in with a different Google account.
           </p>
         </div>
         <RedeemInviteForm />

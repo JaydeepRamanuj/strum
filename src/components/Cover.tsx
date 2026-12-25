@@ -5,8 +5,8 @@ import { gradientFor } from '@/lib/gradient';
 
 interface CoverProps {
   src?: string | null;
-  /** Used to pick a stable fallback gradient. */
-  seed: string;
+  /** Picks a stable gradient for a song without a cover. A plain tile without it. */
+  seed?: string;
   alt?: string;
   className?: string;
   rounded?: 'none' | 'sm' | 'md';
@@ -23,9 +23,10 @@ export function Cover({ src, seed, alt = '', className, rounded = 'sm' }: CoverP
       className={clsx(
         'relative aspect-square shrink-0 overflow-hidden',
         radius[rounded],
+        !showImage && !seed && 'border border-border bg-surface',
         className,
       )}
-      style={showImage ? undefined : { backgroundImage: gradientFor(seed) }}
+      style={showImage || !seed ? undefined : { backgroundImage: gradientFor(seed) }}
     >
       {showImage ? (
         <img
@@ -36,7 +37,13 @@ export function Cover({ src, seed, alt = '', className, rounded = 'sm' }: CoverP
           onError={() => setFailedSrc(src)}
         />
       ) : (
-        <Music className="absolute inset-0 m-auto size-1/3 text-white/70" aria-hidden />
+        <Music
+          className={clsx(
+            'absolute inset-0 m-auto size-2/5 max-h-10 max-w-10',
+            seed ? 'text-white/70' : 'text-muted',
+          )}
+          aria-hidden
+        />
       )}
     </div>
   );

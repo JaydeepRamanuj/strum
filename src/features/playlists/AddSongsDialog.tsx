@@ -82,7 +82,12 @@ export function AddSongsDialog({ playlist, library, onClose }: AddSongsDialogPro
             : 'No songs match.'}
         </p>
       ) : (
-        <SongPickList songs={candidates} picked={selected} onToggle={toggle} />
+        <SongPickList
+          songs={candidates}
+          picked={selected}
+          onToggle={toggle}
+          markPrivate={'ownerUid' in playlist || playlist.isPublic}
+        />
       )}
       {publishDialog}
     </Modal>

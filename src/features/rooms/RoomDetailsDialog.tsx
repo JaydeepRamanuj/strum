@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Button } from '@/components/Button';
 import { inputClass, labelClass } from '@/components/fieldStyles';
 import { Modal } from '@/components/Modal';
@@ -23,6 +23,7 @@ export function RoomDetailsDialog({
   onSubmit,
   onClose,
 }: RoomDetailsDialogProps) {
+  const formId = useId();
   const [name, setName] = useState(initial.name);
   const [genre, setGenre] = useState(initial.genre);
   const [activeTimes, setActiveTimes] = useState(initial.activeTimes);
@@ -71,8 +72,22 @@ export function RoomDetailsDialog({
   );
 
   return (
-    <Modal open onClose={onClose} title={title}>
-      <form onSubmit={submit} className="space-y-3">
+    <Modal
+      open
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={busy || !name.trim()}>
+            {submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={submit} className="space-y-3">
         {field('Room name', name, setName, 60, 'Late Night Lo-fi')}
         {field('Genre (optional)', genre, setGenre, 40, 'Lo-fi')}
         {field(
@@ -98,14 +113,6 @@ export function RoomDetailsDialog({
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy || !name.trim()}>
-            {submitLabel}
-          </Button>
-        </div>
       </form>
     </Modal>
   );

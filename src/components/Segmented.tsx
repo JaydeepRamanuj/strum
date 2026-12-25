@@ -22,7 +22,7 @@ export function Segmented<T extends string>({
     <div
       role={tabs ? 'tablist' : 'group'}
       aria-label={label}
-      className="inline-flex gap-0.5 rounded-[9px] border border-border bg-surface p-[3px]"
+      className="inline-flex max-w-full [scrollbar-width:none] gap-0.5 overflow-x-auto rounded-[9px] border border-border bg-surface p-[3px]"
     >
       {options.map((option) => {
         const on = option.id === value;
@@ -35,7 +35,7 @@ export function Segmented<T extends string>({
             aria-pressed={tabs ? undefined : on}
             onClick={() => onChange(option.id)}
             className={clsx(
-              'h-8 rounded-md px-3 font-medium whitespace-nowrap',
+              'h-8 rounded-md px-3 font-medium whitespace-nowrap max-[22rem]:px-1.5 max-[22rem]:text-xs',
               on ? 'bg-selected text-fg' : 'text-muted hover:text-fg',
             )}
           >

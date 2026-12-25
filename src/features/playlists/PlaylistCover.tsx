@@ -24,7 +24,7 @@ export function PlaylistCover({ coverUrl, songs, seed, className }: PlaylistCove
   if (songs.length === 0) {
     return (
       <div className={clsx(frame, 'grid place-items-center border border-border bg-surface')}>
-        <ListMusic className="size-1/4 min-w-4 text-muted" aria-hidden />
+        <ListMusic className="aspect-square h-auto w-1/4 max-w-6 min-w-4 text-muted" aria-hidden />
       </div>
     );
   }

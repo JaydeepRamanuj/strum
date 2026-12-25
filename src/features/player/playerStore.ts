@@ -51,6 +51,8 @@ export interface PlayerState {
   repeat: RepeatMode;
   source: PlaySource | null;
   queueOpen: boolean;
+  /** The queue on Now Playing, which always opens without it. */
+  nowPlayingQueueOpen: boolean;
   /**
    * Set while listening in a room (features/rooms). The room decides what plays, so skipping,
    * seeking, shuffle, repeat and queue changes do nothing. Playing anything else leaves the room.
@@ -77,6 +79,7 @@ export interface PlayerState {
   setVolume: (volume: number) => void;
   toggleMute: () => void;
   setQueueOpen: (open: boolean) => void;
+  setNowPlayingQueueOpen: (open: boolean) => void;
 
   /** Puts a saved queue back in place, paused at the saved position. */
   restore: (snapshot: QueueSnapshot) => void;
@@ -600,6 +603,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   repeat: 'off',
   source: null,
   queueOpen: loadQueueOpen(),
+  nowPlayingQueueOpen: false,
   roomId: null,
 
   playList: (songs, startIndex, source) => {
@@ -784,6 +788,8 @@ export const usePlayerStore = create<PlayerState>(() => ({
     set({ queueOpen: open });
     saveQueueOpen(open);
   },
+
+  setNowPlayingQueueOpen: (open) => set({ nowPlayingQueueOpen: open }),
 
   restore: (snapshot) => {
     if (snapshot.songs.length === 0) return;

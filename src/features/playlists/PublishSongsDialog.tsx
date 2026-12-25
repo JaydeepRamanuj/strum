@@ -24,7 +24,7 @@ function Titles({ heading, titles }: { heading: string; titles: string[] }) {
   return (
     <div>
       <p className="font-medium">{heading}</p>
-      <ul className="mt-1 list-disc pl-5 text-muted">
+      <ul className="mt-1 list-inside list-disc text-muted">
         {titles.slice(0, SHOWN).map((t, i) => (
           <li key={`${t}-${i}`} className="truncate">
             {t}

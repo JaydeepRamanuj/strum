@@ -20,18 +20,19 @@ import { IconButton } from '@/components/IconButton';
 import { QueueRow } from './QueueRow';
 import { usePlayerStore } from './playerStore';
 import { SongFacts } from './SongFacts';
+import { useQueuePanel } from './useQueuePanel';
 
 /**
  * Current song plus "Next up". Mobile: bottom sheet. Desktop: right-hand panel.
  * Only songs after the current one can be reordered or removed, and none while in a room.
  */
 export function QueuePanel() {
-  const open = usePlayerStore((s) => s.queueOpen);
+  const [open, setQueueOpen] = useQueuePanel();
   const queue = usePlayerStore((s) => s.queue);
   const index = usePlayerStore((s) => s.index);
   const source = usePlayerStore((s) => s.source);
   const inRoom = usePlayerStore((s) => s.roomId !== null);
-  const { setQueueOpen, moveInQueue, removeFromQueue, clearQueue } = usePlayerStore.getState();
+  const { moveInQueue, removeFromQueue, clearQueue } = usePlayerStore.getState();
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),

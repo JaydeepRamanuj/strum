@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { isWideScreen } from '@/lib/mediaQuery';
 import { IconButton } from './IconButton';
 
 interface ModalProps {
@@ -27,7 +28,12 @@ export function Modal({ open, onClose, title, children, footer, stackFooter }: M
     if (!open) return;
     const before = document.activeElement;
     const dialog = dialogRef.current;
-    if (!dialog?.contains(before)) dialog?.focus({ preventScroll: true });
+    if (!dialog?.contains(before)) {
+      // Not on phones, where it would bring up the keyboard over the sheet.
+      const field =
+        isWideScreen() && dialog?.querySelector<HTMLElement>('input:not([type=file]), textarea');
+      (field || dialog)?.focus({ preventScroll: true });
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') closeRef.current();
     };

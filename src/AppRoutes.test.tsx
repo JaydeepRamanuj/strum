@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from './AppRoutes';
 import { ConfigErrorScreen } from '@/components/ConfigErrorScreen';
 import type { AuthContextValue } from '@/features/auth/AuthContext';
+import { useDownloadsStore, type DownloadEntry } from '@/features/offline/downloadsStore';
+import { usePlayerStore } from '@/features/player/playerStore';
 import { FakeAuthProvider, fakeAuth } from '@/test/fakeAuth';
 
 vi.mock('@/features/player/playerApi', () => ({
@@ -220,6 +222,35 @@ describe('app shell (signed in)', () => {
     expect(
       await screen.findByRole('heading', { name: 'No public songs by this artist' }),
     ).toBeInTheDocument();
+  });
+
+  it('gives Now Playing the whole page, with the queue one click away', async () => {
+    usePlayerStore.setState({ queueOpen: true });
+    renderAt('/now-playing');
+    expect(await screen.findByRole('heading', { name: 'Nothing playing' })).toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: 'Queue' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show queue' })[0]);
+    expect(screen.getByRole('complementary', { name: 'Queue' })).toBeInTheDocument();
+
+    // The panel next to the other pages is as the user left it.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hide queue' })[0]);
+    expect(usePlayerStore.getState().queueOpen).toBe(true);
+    usePlayerStore.setState({ queueOpen: false });
+  });
+
+  it('offers downloads on Home when offline, but only if there are any', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const { unmount } = renderAt('/');
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
+    expect(screen.queryByText(/These songs still play/)).not.toBeInTheDocument();
+    unmount();
+
+    useDownloadsStore.setState({ entries: { s1: {} as DownloadEntry } });
+    renderAt('/');
+    expect(await screen.findByText(/These songs still play/)).toBeInTheDocument();
+    useDownloadsStore.setState({ entries: {} });
+    onLine.mockRestore();
   });
 
   it('navigates via the main nav', async () => {

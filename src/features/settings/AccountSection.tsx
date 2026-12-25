@@ -33,9 +33,9 @@ export function AccountSection() {
         </Button>
       </div>
       <p className="mt-3 text-muted">
-        Storage used by your songs: <span className="text-fg">{formatBytes(used)}</span> in{' '}
-        {library.length} {library.length === 1 ? 'song' : 'songs'}
-        {waiting > 0 && ` (plus ${formatBytes(waiting)} in deleted files, until they're removed)`}.
+        Your songs use {formatBytes(used)} in {library.length}{' '}
+        {library.length === 1 ? 'song' : 'songs'}.
+        {waiting > 0 && ` Deleted files use another ${formatBytes(waiting)}.`}
       </p>
     </SettingsSection>
   );

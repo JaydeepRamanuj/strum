@@ -7,6 +7,7 @@ import { formatDuration } from '@/lib/formatters';
 import { PlaybackControls } from './PlaybackControls';
 import { SeekBar } from './SeekBar';
 import { usePlayerStore } from './playerStore';
+import { useQueuePanel } from './useQueuePanel';
 import { useSeek } from './useSeek';
 
 /** Desktop (md+) player bar along the bottom of the window. */
@@ -15,10 +16,10 @@ export function PlayerBar() {
   const needsTap = usePlayerStore((s) => s.needsTap);
   const volume = usePlayerStore((s) => s.volume);
   const muted = usePlayerStore((s) => s.muted);
-  const queueOpen = usePlayerStore((s) => s.queueOpen);
+  const [queueOpen, setQueueOpen] = useQueuePanel();
   const roomName = usePlayerStore((s) => (s.roomId !== null ? s.source?.name : undefined));
   const songLine = song && [song.artist, roomName].filter(Boolean).join(' · ');
-  const { setVolume, toggleMute, setQueueOpen } = usePlayerStore.getState();
+  const { setVolume, toggleMute } = usePlayerStore.getState();
   const seek = useSeek();
   const level = muted ? 0 : volume;
 
@@ -29,11 +30,11 @@ export function PlayerBar() {
         aria-label="Open now playing"
         className="flex w-50 min-w-0 shrink-0 items-center gap-3 rounded-lg"
       >
-        <Cover src={song?.coverUrl} seed={song?.id ?? 'nothing-playing'} className="size-10.5" />
+        <Cover src={song?.coverUrl} seed={song?.id} className="size-10.5" />
         <div className="min-w-0">
           <p className="truncate font-medium">{song?.title ?? 'Nothing playing'}</p>
           <p className="truncate text-xs text-muted">
-            {needsTap ? 'Press play to start' : (songLine ?? 'Pick a song from your library')}
+            {needsTap ? 'Press play to start' : (songLine ?? 'Pick a song to start')}
           </p>
         </div>
       </Link>

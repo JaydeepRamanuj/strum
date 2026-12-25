@@ -5,7 +5,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const out = process.argv[2] ?? '.', mp3 = process.argv[3] && readFileSync(process.argv[3]);
 const routes = ['/','/search?q=pa','/discover','/discover?tab=playlists','/discover?tab=artists','/trending','/trending?tab=recent','/rooms','/rooms/u2','/rooms/u0','/library','/library?view=playlists','/library?view=downloads','/upload','/settings','/now-playing','/playlist/p1','/playlist/p6','/discover/playlist/q1','/folder/f1','/nowhere','/?empty','/login?auth=signedOut','/?auth=notAllowed'];
 const b = await chromium.launch(), bad = [];
-for (const [mode, width, height] of [['d',1440,900],['m',375,812]]) {
+for (const [mode, width, height] of [['d',1440,900],['m',375,812],['s',320,640]]) {
   const queue = routes.map((r,i)=>[r,i]);
   await Promise.all(Array.from({length:4}, async () => {
     for (let job; (job = queue.shift()); ) {

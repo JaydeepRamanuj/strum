@@ -35,7 +35,7 @@ export function UploadReviewRow({
 
   return (
     <li className="flex items-start gap-3 border-b border-border py-3.5 pr-2.5 pl-4 md:pr-4.5 md:pl-6">
-      <Cover src={item.coverPreviewUrl} seed={item.id} className="size-11.5" />
+      <Cover src={item.coverPreviewUrl} className="size-11.5" />
 
       <div className="min-w-0 flex-1">
         <div className="mb-2 grid gap-2 @min-[41rem]/main:grid-cols-[1.2fr_1fr_1fr]">
@@ -93,7 +93,7 @@ function StatusLine({ item, onRetry }: { item: UploadItem; onRetry: (id: string)
   if (item.reading) return <p className="text-xs text-muted">Reading tags…</p>;
   switch (item.status) {
     case 'pending':
-      return <p className="text-xs text-muted">Ready to upload</p>;
+      return null;
     case 'uploading':
       return (
         <div>

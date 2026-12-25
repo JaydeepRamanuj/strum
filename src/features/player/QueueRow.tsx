@@ -3,6 +3,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { GripVertical, X } from 'lucide-react';
 import { Cover } from '@/components/Cover';
 import { IconButton } from '@/components/IconButton';
+import { formatDuration } from '@/lib/formatters';
 import type { Song } from '@/types/song';
 
 interface QueueRowProps {
@@ -53,7 +54,11 @@ export function QueueRow({ id, song, note, readOnly = false, onRemove }: QueueRo
           {[song.artist, note].filter(Boolean).join(' · ')}
         </p>
       </div>
-      {!readOnly && (
+      {readOnly ? (
+        <span className="pr-1.5 text-xs text-muted tabular-nums">
+          {formatDuration(song.durationSec)}
+        </span>
+      ) : (
         <IconButton
           label={`Remove ${song.title} from queue`}
           icon={<X className="size-4" />}

@@ -76,7 +76,9 @@ export function Popover({ anchor, onClose, align = 'end', matchWidth, children }
         style={place}
         className={clsx(
           'absolute inset-x-0 bottom-0 max-h-[86%] animate-sheet overflow-y-auto rounded-t-2xl border border-border bg-surface p-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-pop',
-          'md:inset-x-auto md:top-(--y) md:bottom-auto md:left-(--x) md:max-h-[min(24rem,80vh)] md:min-w-(--w,13.5rem) md:animate-none md:rounded-[11px] md:p-1.5',
+          'md:inset-x-auto md:top-(--y) md:bottom-auto md:left-(--x) md:min-w-(--w,13.5rem) md:animate-none md:rounded-[11px] md:p-1.5',
+          // A menu shows all its items if they fit; a list to choose from stays short.
+          matchWidth ? 'md:max-h-[min(24rem,80vh)]' : 'md:max-h-[calc(100vh-1rem)]',
         )}
       >
         {children}

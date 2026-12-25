@@ -13,6 +13,7 @@ import { SongList } from '@/features/library/SongList';
 import { SongRow } from '@/features/library/SongRow';
 import { useSongActions } from '@/features/library/useSongActions';
 import { useSongs } from '@/features/library/useSongs';
+import { useDownloadsStore } from '@/features/offline/downloadsStore';
 import { LIBRARY_SOURCE, usePlayerStore } from '@/features/player/playerStore';
 import { PlaylistCard } from '@/features/playlists/PlaylistCard';
 import { resolvePlaylistSongs } from '@/features/playlists/resolvePlaylistSongs';
@@ -45,6 +46,7 @@ function LiveRooms() {
 export function HomePage() {
   const navigate = useNavigate();
   const online = useOnlineStatus();
+  const hasDownloads = useDownloadsStore((s) => Object.keys(s.entries).length > 0);
   const showSearch = useQuickSearch((s) => s.show);
   const { songs: library, loading: songsLoading } = useSongs();
   // Playlist cards may show friends' public songs too.
@@ -57,7 +59,10 @@ export function HomePage() {
   const recent = useMemo(() => library.slice(0, RECENT_COUNT), [library]);
   const recentPlaylists = useMemo(
     () =>
-      [...playlists].sort((a, b) => updatedMillis(b) - updatedMillis(a)).slice(0, PLAYLIST_COUNT),
+      playlists
+        .filter((p) => p.songIds.length > 0)
+        .sort((a, b) => updatedMillis(b) - updatedMillis(a))
+        .slice(0, PLAYLIST_COUNT),
     [playlists],
   );
 
@@ -103,7 +108,7 @@ export function HomePage() {
 
       {online && <LiveRooms />}
 
-      {!online && (
+      {!online && hasDownloads && (
         <div className="mx-4 mt-3.5 flex items-center gap-3 rounded-[10px] border border-border p-3 md:mx-6">
           <Download className="size-4.5 shrink-0 text-accent" aria-hidden />
           <p className="min-w-0 flex-1">
