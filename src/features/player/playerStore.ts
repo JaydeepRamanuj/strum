@@ -115,6 +115,8 @@ const currentSong = (s: PlayerState = get()): Song | null => s.queue[s.index] ??
 let consecutiveFailures = 0;
 /** Bumped on every load, so a slow read of a downloaded copy can't load over a newer song. */
 let loadToken = 0;
+/** The song the engine has. Not the current one while that can't load, or its copy is still being read. */
+let engineSongId: string | null = null;
 
 // ---- recovery after a load or network error ------------------------------------------
 /** The loaded song has started playing at least once since it was chosen. */
@@ -338,6 +340,7 @@ function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh
   const token = ++loadToken;
   const track = trackFor(song);
   const start = (t: Track) => {
+    engineSongId = t.id;
     audioEngine.load(t, startAt);
     if (autoplay) {
       // Time the new source from here, not from when a downloaded copy started being read.
@@ -568,6 +571,7 @@ function handleAdvanced(id: string, playing: boolean): void {
     return;
   }
   cancelRecovery();
+  engineSongId = id;
   queueEnded = false;
   startedCurrent = false;
   retryAttempt = 0;
@@ -590,6 +594,8 @@ function handleAdvanced(id: string, playing: boolean): void {
 }
 
 function handleEngineEvent(e: EngineEvent): void {
+  // The song before is still in the engine: where it is, or that it ended, isn't about this one.
+  if (e.type !== 'advanced' && engineSongId !== currentSong()?.id) return;
   switch (e.type) {
     case 'time':
       // The position moving means sound is coming out, whatever was reported before.

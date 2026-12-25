@@ -49,6 +49,16 @@ Downloads have no screens there, so they look and work like song downloads.
 | **Say so and wait for the connection (chosen)** | Keeps the order, and a short loss of connection between parts mends itself. |
 | Jump to the next downloaded part | Keeps sound going but skips a lesson. |
 
+## Details settled while building
+- Downloads are apart in the Downloads view: podcasts first, because a long list of songs would hide them.
+- When the connection drops, the notice offers to play the downloads only if they are all songs. With
+  episodes it opens the Downloads view, for the user to pick.
+- While a new song or episode can't load yet, reports from the one before it are ignored. Otherwise its
+  place would be saved for the wrong part.
+- A song or episode that couldn't load offline is loaded when the user presses play back online (before,
+  play carried on with the one loaded earlier).
+- The next part is got ready 3 minutes of listening before the end, at any speed.
+
 ## Data
 No new documents and no new rules. On the device: `strum.player.speed`, and episodes in `strum.downloads.{uid}`.
 

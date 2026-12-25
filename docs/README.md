@@ -40,6 +40,7 @@ Playlists can be made public too (see [phase-8-public-playlists-discover.md](pha
 | [phase-13-rooms.md](phase-13-rooms.md) | Rooms: listen together, with requests |
 | [phase-14-studio-redesign.md](phase-14-studio-redesign.md) | The Studio design on every page, with themes |
 | [phase-15-podcasts.md](phase-15-podcasts.md) | Podcasts: series in order and single episodes, with saved progress |
+| [phase-16-podcast-extras.md](phase-16-podcast-extras.md) | Podcasts: playback speed, offline downloads, search |
 | [design/](design/preview/README.md) | The approved prototype, and a way to run the app with sample data |
 
 Phases are sequential; each one ends with a working, testable app.
@@ -233,7 +234,7 @@ users/{uid}/folders/{folderId}
 
 **Rooms.** A room stores its queue and the server time at which the first song started. Every app works out the current song and position from that, so listeners stay together without the owner's app sending anything, and the queue plays on if the owner closes it. Only the owner can change the room; listeners send requests. When the owner stops a room, only the current song is left in the queue; when that ends, the room is closed. Until then the owner can restart it. See [phase-13-rooms.md](phase-13-rooms.md).
 
-**Podcasts.** All episodes of a podcast are in one document, so order, sharing and edits change in one write, together with the public copy. Podcasts aren't songs: they never appear in the library, Trending, Top songs, playlists or rooms, and the duplicate check doesn't apply. Progress is private and saved every 15 s while listening. See [phase-15-podcasts.md](phase-15-podcasts.md).
+**Podcasts.** All episodes of a podcast are in one document, so order, sharing and edits change in one write, together with the public copy. Podcasts aren't songs: they never appear in the library, Trending, Top songs, playlists or rooms, and the duplicate check doesn't apply. Progress is private and saved every 15 s while listening. The playback speed and downloads are kept on the device only. Downloaded copies stay playable after a podcast is deleted or made private, as for songs. See [phase-15-podcasts.md](phase-15-podcasts.md) and [phase-16-podcast-extras.md](phase-16-podcast-extras.md).
 
 **Pinned playlists.** Pinning a friend's public playlist adds its id to `users/{uid}.pinnedPlaylists`. It is a link, not a copy, so it follows the owner's changes and is hidden while the playlist isn't shared.
 
@@ -282,7 +283,7 @@ strum/
 │  │  ├─ folders/              ← folder tree, folder CRUD
 │  │  ├─ discover/             ← public songs: Discover page, publicSongs reader, helpers
 │  │  ├─ pwa/                  ← install prompt, update toast, offline banner
-│  │  ├─ offline/              ← downloads: audio cache, downloads store, Downloads page, offline prompt
+│  │  ├─ offline/              ← downloads of songs and episodes: audio cache, downloads store, Library's Downloads view, offline prompt
 │  │  ├─ podcasts/             ← series and episodes: pages, upload, progress, playing
 │  │  ├─ rooms/                ← listening rooms: timeline, session (follows a room), list and room page
 │  │  ├─ settings/             ← account and storage, deleted files; admin duplicate check
@@ -327,6 +328,6 @@ Security rules live in `firestore.rules`; publish them by pasting the file into 
 
 - Cloud Function for real Cloudinary deletion
 - Lyrics
-- Podcasts: playback speed, offline downloads and search (planned as phase 16); transcripts, quizzes, outside feeds
+- Podcasts: transcripts, quizzes, outside feeds; downloading new parts of a series by itself
 - Native iOS/Android wrapper via Capacitor
 - Social features beyond public songs and public playlists (likes, comments, activity)

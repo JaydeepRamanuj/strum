@@ -290,9 +290,33 @@ describe('podcasts without a connection', () => {
     expect(lastLoad()[0]).toMatchObject({ id: 'a' });
   });
 
-  it('waits at the next part rather than jumping over it', () => {
+  it('ignores what the old episode still reports while the new one isn’t loaded', async () => {
     downloaded.add('a').add('c');
     store().playList(parts, 0, source);
+    await vi.advanceTimersByTimeAsync(0);
+    emit({ type: 'playing' });
+    emit({ type: 'time', positionSec: 990, durationSec: 1000 });
+    expect(store().positionSec).toBe(990);
+
+    // Not downloaded: nothing replaces the old episode, which reports its place once more on pause.
+    store().next();
+    emit({ type: 'time', positionSec: 991, durationSec: 1000 });
+    expect(store()).toMatchObject({ index: 1, positionSec: 0 });
+
+    // Downloaded: the old one plays on until the copy has been read.
+    store().next();
+    emit({ type: 'time', positionSec: 992, durationSec: 1000 });
+    emit({ type: 'ended' });
+    expect(store()).toMatchObject({ index: 2, positionSec: 0, isPlaying: true });
+    await vi.advanceTimersByTimeAsync(0);
+    emit({ type: 'time', positionSec: 3, durationSec: 1000 });
+    expect(store().positionSec).toBe(3);
+  });
+
+  it('waits at the next part rather than jumping over it', async () => {
+    downloaded.add('a').add('c');
+    store().playList(parts, 0, source);
+    await vi.advanceTimersByTimeAsync(0);
     emit({ type: 'playing' });
     emit({ type: 'ended' });
     expect(store()).toMatchObject({ index: 1, isPlaying: true, isBuffering: true });
