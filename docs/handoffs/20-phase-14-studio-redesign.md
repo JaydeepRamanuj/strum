@@ -11,7 +11,7 @@
 - **Shared parts** — `src/components/`: `Popover` (menus and selects; sheets on phones), `Menu`, `Select`, `Modal`, `Segmented`, `SearchField`, `CollectionHeader`, `SectionHeading`, `BackLink`, `Checkbox`, `ProgressBar`, `fieldStyles.ts`, `buttonStyles.ts`, `cardGrid.ts`.
 - **Frame** — `src/components/layout/`: sidebar with live rooms, pins and playlists; player bar; queue as a side panel on wide screens (`QueuePanel.tsx`, remembered) and a sheet on phones. Now Playing is inside the layout and opens without the queue; its own switch (`useQueuePanel.ts`) leaves the panel on other pages alone.
 - **Quick search** — `src/features/search/QuickSearch.tsx`: ⌘K / Ctrl K, and the search box on Home on phones.
-- **Rooms** — `RoomTimeline.tsx` and `roomSchedule.ts`: the schedule with clock times. `RoomQueue.tsx` is gone.
+- **Rooms** — `RoomTimeline.tsx` and `roomSchedule.ts`: the schedule with clock times. `RoomQueue.tsx` is gone. After merging `main`, Restart room and the song picker's Playlists tab (handoff 19) are in the new design too; the tab replaces the prototype's "All songs" list.
 - **Songs** — `src/features/library/SongList.tsx` with `SongRow.tsx`: a table on wide pages, two-line rows on narrow ones.
 - **Reference and preview** — `docs/design/studio-prototype.html` (approved by the owner) and `docs/design/preview/` (runs the real app with sample data; see its README).
 
@@ -21,7 +21,7 @@
 - [x] The palette is remembered and in place before the first paint — `PalettePicker.test.tsx`; and with the production build and the app's scripts blocked, the page already had a light palette's background, colour scheme and status bar colour.
 - [x] Everything that worked before still works — clicked through in the preview: song and playlist menus, all their dialogs, bulk select, selects inside dialogs, quick search, seeking, dragging (queue, playlist, room), joining, requesting and leaving, hosting with requests, uploading, downloads and offline, every palette, waveforms. Sample data only, not real Firebase or Cloudinary.
 - [x] No sideways scrolling at 320 px — `docs/design/preview/smoke.mjs`, 24 routes at 1440, 375 and 320 px, no errors.
-- [x] `npm run lint`, `npm run test` (443 passing, with `VITE_*` set) and `npm run build` pass.
+- [x] `npm run lint`, `npm run test` (448 passing, with `VITE_*` set) and `npm run build` pass.
 - [ ] On real phones (iPhone and Android) — needs owner verification: menus and dialogs as sheets, dragging in the queue and in a room, the status bar with a light palette, the keyboard over a dialog.
 
 ## Deviations from plan
@@ -39,6 +39,7 @@ Known limits:
 
 ## Owner action needed
 - Try the new design on your phones (the open item under "Acceptance criteria"). No rules or data change in this phase.
+- From handoff 19: on the live site, start a room with one song, stop and restart it, and add a playlist.
 - Still pending from handoff 18: publish `firestore.rules` (phases 11–13), the second-account checks, the locked-screen test (15) and the Cloudinary eager transformation (14).
 
 ## How to run
@@ -54,7 +55,7 @@ You are continuing the Strum project in this repository.
 
 1. Read AGENTS.md and follow it.
 2. Read docs/README.md.
-3. Read the latest handoff: docs/handoffs/19-phase-14-studio-redesign.md
+3. Read the latest handoff: docs/handoffs/20-phase-14-studio-redesign.md
 4. Phase 14 is complete and no next phase is written yet. Ask me what I want next, then write it up as docs/phase-15-<slug>.md (goal, decisions, tasks, acceptance criteria) and implement it once I agree.
 
 Before coding, confirm the repo state matches the handoff and list any owner actions from the handoff that are still pending. When the phase is complete, follow the "Definition of done" in AGENTS.md: write the next handoff file, commit, and give me the next continuation prompt.

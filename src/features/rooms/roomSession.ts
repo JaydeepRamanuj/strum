@@ -56,6 +56,8 @@ let unsubscribe: (() => void) | null = null;
 let followTimer: ReturnType<typeof setInterval> | null = null;
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 let lastSeekAt = 0;
+/** The start time being saved: older versions of the room still arrive until it has been. */
+let startingAtMs: number | null = null;
 /** True while this file changes the player, so its own changes aren't taken for the user's. */
 let steering = false;
 
@@ -79,6 +81,7 @@ function detach(): void {
   heartbeatTimer = null;
   if (roomId && me) stopListening(roomId, me.uid).catch(() => undefined);
   me = null;
+  startingAtMs = null;
   useRoomSession.setState({ roomId: null, room: null });
 }
 
@@ -174,8 +177,11 @@ function follow(resumed = false): void {
 /**
  * Starts listening in a live room. Call it straight from a click: browsers only start sound for
  * one. Returns false when the room isn't live.
+ *
+ * `starting`: the creator has just started this room and that is still being saved. The database
+ * first reports the room as it was before, which must not be taken for the room being closed.
  */
-export function joinRoom(room: Room, listener: SongOwner): boolean {
+export function joinRoom(room: Room, listener: SongOwner, { starting = false } = {}): boolean {
   const at = roomPosition(room, serverNow());
   if (!at) return false;
   if (get().roomId === room.id) return true;
@@ -192,6 +198,7 @@ export function joinRoom(room: Room, listener: SongOwner): boolean {
   }
 
   me = listener;
+  startingAtMs = starting ? room.startedAtMs : null;
   useRoomSession.setState({ roomId: room.id, room, ended: null });
   playFromRoom(room, at.index, at.positionSec);
 
@@ -202,6 +209,10 @@ export function joinRoom(room: Room, listener: SongOwner): boolean {
       if (!next) {
         finish('deleted');
         return;
+      }
+      if (startingAtMs !== null) {
+        if (next.startedAtMs === null || next.startedAtMs < startingAtMs) return;
+        startingAtMs = null;
       }
       useRoomSession.setState({ room: next });
       follow();

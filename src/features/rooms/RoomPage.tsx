@@ -8,6 +8,7 @@ import {
   Play,
   Plus,
   Radio,
+  RotateCcw,
   Square,
   Trash2,
 } from 'lucide-react';
@@ -46,6 +47,7 @@ import {
   MAX_ROOM_SONGS,
   moveUpcoming,
   removeUpcoming,
+  reopenSession,
   roomPosition,
   skipSong,
   startSession,
@@ -53,6 +55,7 @@ import {
 } from './roomTimeline';
 import { serverNow } from './serverClock';
 import { SongPickerDialog } from './SongPickerDialog';
+import { droppedByStop, rememberStopped } from './stoppedQueue';
 import { requestKey, takenBack } from './takenBack';
 import { useMe } from './useMe';
 import { useRoom, useRoomListeners, useRoomRequests, useServerNow } from './useRoomData';
@@ -128,9 +131,12 @@ export function RoomPage() {
       const started = startSession(room, serverNow());
       // Save first, then join in the same click: browsers only start sound straight from one.
       const saving = openRoom(room.id, started);
-      joinRoom({ ...room, ...started }, me);
+      joinRoom({ ...room, ...started }, me, { starting: true });
       await saving;
     } catch (err) {
+      leaveRoom();
+      // The change being undone can look like the room closing; the error says what happened.
+      useRoomSession.getState().dismissEnded();
       toast.error(
         friendlyError(err, "Couldn't start the room. Check your connection and try again."),
       );
@@ -140,7 +146,18 @@ export function RoomPage() {
   };
 
   const stop = async () => {
-    if (await change(stopSession)) toast.info('Your room closes when this song ends');
+    const stopped = await change((s, now) => {
+      const closing = stopSession(s, now);
+      rememberStopped(closing, currentSession(s, now).songs.slice(1));
+      return closing;
+    });
+    if (stopped) toast.info('Your room closes when this song ends');
+  };
+
+  const restart = async () => {
+    if (await change((s, now) => reopenSession(s, droppedByStop(s), now))) {
+      toast.success('Your room is open again');
+    }
   };
 
   const accept = async (request: RoomRequest) => {
@@ -291,6 +308,12 @@ export function RoomPage() {
               Add songs
             </Button>
           )}
+          {mine && live && session.closing && (
+            <Button onClick={() => void restart()}>
+              <RotateCcw aria-hidden />
+              Restart room
+            </Button>
+          )}
           {mine && live && !session.closing && (
             <Button variant="secondary" onClick={() => void stop()}>
               <Square aria-hidden />
@@ -365,6 +388,7 @@ export function RoomPage() {
           verb="Add"
           excludeIds={session.songs.map((s) => s.id)}
           max={Math.max(0, MAX_ROOM_SONGS - session.songs.length)}
+          pickWholePlaylists
           onPick={add}
           onClose={() => setDialog(null)}
         />

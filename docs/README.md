@@ -206,7 +206,7 @@ users/{uid}/folders/{folderId}
 
 **Collaborative playlists.** The owner of a public playlist can let friends add songs. A friend then writes the owner's private playlist and the public copy in one batch; the rules only let them add one public song at a time under their own uid, or remove one they added. See [phase-12-collaborative-playlists.md](phase-12-collaborative-playlists.md).
 
-**Rooms.** A room stores its queue and the server time at which the first song started. Every app works out the current song and position from that, so listeners stay together without the owner's app sending anything, and the queue plays on if the owner closes it. Only the owner can change the room; listeners send requests. When the owner stops a room, only the current song is left in the queue; when that ends, the room is closed. See [phase-13-rooms.md](phase-13-rooms.md).
+**Rooms.** A room stores its queue and the server time at which the first song started. Every app works out the current song and position from that, so listeners stay together without the owner's app sending anything, and the queue plays on if the owner closes it. Only the owner can change the room; listeners send requests. When the owner stops a room, only the current song is left in the queue; when that ends, the room is closed. Until then the owner can restart it. See [phase-13-rooms.md](phase-13-rooms.md).
 
 **Pinned playlists.** Pinning a friend's public playlist adds its id to `users/{uid}.pinnedPlaylists`. It is a link, not a copy, so it follows the owner's changes and is hidden while the playlist isn't shared.
 

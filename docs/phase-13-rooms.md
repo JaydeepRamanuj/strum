@@ -55,6 +55,19 @@ runs out: every app sees that for itself.
   is just ending is left to finish; a difference over 2.5 s is corrected by seeking.
 - Plays in a room count for top songs, recently played and Trending like any other play.
 
+## Changes after launch (2026-12-25)
+- **Fix: "Your room is closed" right after pressing Start.** Starting joins the room in the same click,
+  while the save is still on its way, so the database first reports the room as not started. The
+  session took that for the room being closed. `joinRoom(…, { starting: true })` now ignores versions
+  of the room older than the start being saved.
+- **Restart room.** While a stopped room plays its last song, the creator sees **Restart room**. The
+  song carries on and the songs that were waiting go back in the queue. They are remembered on the
+  device that stopped the room, until the app is reloaded; without them the room reopens with just the
+  current song.
+- **Adding from playlists.** The song picker has **Songs** and **Playlists** tabs. When adding, opening
+  a playlist ticks all its songs; any can be unticked, and more picked from other places, before adding.
+  When requesting (three at most), opening a playlist ticks nothing.
+
 ## Tasks
 1. `roomTimeline.ts` (position, skip, stop, queue edits) and `serverClock.ts`, with tests.
 2. Room mode in `playerStore`, controls and queue panel, with tests.
