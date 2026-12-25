@@ -6,6 +6,7 @@ import {
   isLive,
   moveUpcoming,
   removeUpcoming,
+  reopenSession,
   roomPosition,
   skipSong,
   startSession,
@@ -95,6 +96,19 @@ describe('the creator changing the music', () => {
     expect(roomPosition(s, now)).toEqual({ index: 0, positionSec: 20 });
     expect(isLive(s, at(149))).toBe(true);
     expect(isLive(s, at(151))).toBe(false);
+  });
+
+  it('restarting a stopped room carries on with the same song and the ones that were waiting', () => {
+    const stopped = stopSession(session(), at(20));
+    const s = reopenSession(stopped, [song('b', 50), song('c')], at(60));
+    expect(ids(s)).toEqual(['a', 'b', 'c']);
+    expect(s.closing).toBe(false);
+    expect(roomPosition(s, at(60))).toEqual({ index: 0, positionSec: 60 });
+  });
+
+  it("can't restart once the last song has ended", () => {
+    const stopped = stopSession(session(), at(20));
+    expect(() => reopenSession(stopped, [], at(101))).toThrow(/ended/);
   });
 
   it('adds songs at the end without moving the current one, skipping ones already waiting', () => {

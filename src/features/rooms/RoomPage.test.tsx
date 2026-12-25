@@ -101,7 +101,10 @@ vi.mock('@/features/discover/publicPlaylistApi', () => ({
   subscribePublicPlaylists: () => () => undefined,
 }));
 vi.mock('@/features/playlists/playlistApi', () => ({
-  subscribePlaylists: () => () => undefined,
+  subscribePlaylists: (_u: string, onNext: (p: unknown[]) => void) => {
+    onNext([{ id: 'p1', name: 'Road trip', coverUrl: null, songIds: ['y', 'a', 'x'] }]);
+    return () => undefined;
+  },
   applyPublishPlan: () => Promise.resolve(),
 }));
 
@@ -275,6 +278,28 @@ describe("the room's owner", () => {
     await waitFor(() => expect(messages()).toEqual([]));
   });
 
+  it('keeps playing while the start is still being saved', async () => {
+    let save = () => {};
+    api.openRoom.mockImplementation(
+      (_id: string, session: RoomSession) =>
+        new Promise<void>((resolve) => {
+          save = () => {
+            setRoom({ ...(db.state.room as Room), ...session });
+            resolve();
+          };
+        }),
+    );
+    mine({ songs: [roomSong('a')], startedAtMs: null });
+    renderPage('u1');
+    fireEvent.click(screen.getByRole('button', { name: 'Start room' }));
+    // The database still has the room as it was before it was started.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(usePlayerStore.getState()).toMatchObject({ roomId: 'u1', isPlaying: true });
+    await act(async () => save());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(usePlayerStore.getState()).toMatchObject({ roomId: 'u1', isPlaying: true });
+  });
+
   it('is asked for songs before starting an empty room', () => {
     mine({ songs: [], startedAtMs: null });
     renderPage('u1');
@@ -294,6 +319,42 @@ describe("the room's owner", () => {
     expect(saved()).toMatchObject({ closing: true });
     expect(saved().songs.map((s) => s.id)).toEqual(['a']);
     await waitFor(() => expect(messages()).toContain('Your room closes when this song ends'));
+  });
+
+  it('can restart a stopped room while the last song plays, with the songs that were waiting', async () => {
+    api.saveSession.mockImplementation((_id: string, session: RoomSession) => {
+      setRoom({ ...(db.state.room as Room), ...session });
+      return Promise.resolve();
+    });
+    mine();
+    renderPage('u1');
+    expect(button('Restart room')).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stop room' })));
+    expect(screen.getByRole('status')).toHaveTextContent('Closing after this song');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Restart room' })));
+    expect(saved()).toMatchObject({ closing: false });
+    expect(saved().songs.map((s) => s.id)).toEqual(['a', 'b', 'c']);
+    expect(button('Restart room')).toBeNull();
+    expect(button('Stop room')).toBeInTheDocument();
+  });
+
+  it('adds a whole playlist at once, without the songs that were unticked', async () => {
+    mine();
+    renderPage('u1');
+    fireEvent.click(screen.getByRole('button', { name: 'Add songs' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Add songs' }));
+    fireEvent.click(dialog.getByRole('tab', { name: 'Playlists' }));
+    // "Song a" is already playing in the room.
+    fireEvent.click(dialog.getByRole('button', { name: /Road trip.*2 songs/ }));
+    expect(dialog.getByRole('button', { name: 'Add 2 songs' })).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Song y/ }));
+
+    // Going back in keeps that choice.
+    fireEvent.click(dialog.getByRole('button', { name: /Back to playlists/ }));
+    fireEvent.click(dialog.getByRole('button', { name: /Road trip/ }));
+    expect(dialog.getByRole('checkbox', { name: /Song y/ })).not.toBeChecked();
+    fireEvent.click(dialog.getByRole('button', { name: 'Add 1 song' }));
+    await waitFor(() => expect(saved().songs.map((s) => s.id)).toEqual(['a', 'b', 'c', 'x']));
   });
 
   it('can line up songs again after a stopped room has ended', () => {
