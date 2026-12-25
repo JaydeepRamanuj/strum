@@ -16,7 +16,7 @@
 - **Reference and preview** — `docs/design/studio-prototype.html` (approved by the owner) and `docs/design/preview/` (runs the real app with sample data; see its README).
 
 ## Acceptance criteria
-- [x] Every page matches the prototype at 375 and 1440 px, in Emerald — 34 pages and states and 17 menus and dialogs were captured from both and compared side by side in Chromium. Differences that were left are under "Deviations".
+- [x] Every page matches the prototype at 375 and 1440 px, in Emerald — 33 pages and states and 17 menus and dialogs (the "room closed" one included) were captured from both and compared side by side in Chromium. Differences that were left are under "Deviations".
 - [x] Every palette keeps text readable — `palettes.test.ts`, including "From the cover" over a wide range of colours. Five light palettes were also looked at on five pages, at both widths.
 - [x] The palette is remembered and in place before the first paint — `PalettePicker.test.tsx`; and with the production build and the app's scripts blocked, the page already had a light palette's background, colour scheme and status bar colour.
 - [x] Everything that worked before still works — clicked through in the preview: song and playlist menus, all their dialogs, bulk select, selects inside dialogs, quick search, seeking, dragging (queue, playlist, room), joining, requesting and leaving, hosting with requests, uploading, downloads and offline, every palette, waveforms. Sample data only, not real Firebase or Cloudinary.
