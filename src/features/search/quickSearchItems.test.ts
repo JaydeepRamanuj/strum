@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PublicPlaylist } from '@/features/discover/publicPlaylists';
+import { series } from '@/test/podcastFixtures';
 import type { Playlist } from '@/types/playlist';
 import type { Song } from '@/types/song';
 import { QUICK_PAGES, quickSearchItems } from './quickSearchItems';
@@ -25,6 +26,21 @@ describe('quickSearchItems', () => {
     expect(items.flatMap((i) => (i.kind === 'playlist' ? [i.to] : []))).toEqual([
       '/playlist/p1',
       '/discover/playlist/p2',
+    ]);
+  });
+
+  it('offers podcasts by title, after playlists, at most three', () => {
+    const podcasts = ['Rain 1', 'Rain 2', 'Sun', 'Rain 3', 'Rain 4'].map((title) =>
+      series(['a'], { id: title, title }),
+    );
+    const items = quickSearchItems('rain', [song('Rain')], own, [], podcasts);
+    expect(items.map((i) => i.kind)).toEqual([
+      'song',
+      'playlist',
+      'podcast',
+      'podcast',
+      'podcast',
+      'search',
     ]);
   });
 

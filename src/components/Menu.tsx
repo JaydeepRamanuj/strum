@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { Check } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Popover } from './Popover';
 
@@ -8,6 +9,8 @@ export interface MenuItem {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** For a menu that sets one of several values: whether this is the current one. */
+  checked?: boolean;
   /** Draws a line above this item. */
   separated?: boolean;
 }
@@ -37,7 +40,10 @@ export function Menu({ trigger, items, align = 'end', header, className }: MenuP
   };
 
   useEffect(() => {
-    if (open) buttons()[0]?.focus({ preventScroll: true });
+    if (!open) return;
+    const all = buttons();
+    const current = all.find((b) => b.matches('[aria-checked=true]'));
+    (current ?? all[0])?.focus({ preventScroll: true });
   }, [open]);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -75,7 +81,8 @@ export function Menu({ trigger, items, align = 'end', header, className }: MenuP
               >
                 <button
                   type="button"
-                  role="menuitem"
+                  role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={item.checked}
                   disabled={item.disabled}
                   onClick={() => {
                     close();
@@ -92,6 +99,7 @@ export function Menu({ trigger, items, align = 'end', header, className }: MenuP
                     </span>
                   )}
                   {item.label}
+                  {item.checked && <Check className="ml-auto size-4 text-accent" aria-hidden />}
                 </button>
               </li>
             ))}

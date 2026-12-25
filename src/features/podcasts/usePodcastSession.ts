@@ -1,11 +1,18 @@
 import { useEffect } from 'react';
 import { useAuth } from '@/features/auth/useAuth';
+import { useDownloadsStore } from '@/features/offline/downloadsStore';
 import { setResumePoint, usePlayerStore } from '@/features/player/playerStore';
 import { showWaves } from '@/features/player/waveformStore';
 import type { Podcast } from '@/types/podcast';
 import { episodeSongs } from './episodeSongs';
 import { subscribePodcasts, subscribeProgress, subscribePublicPodcasts } from './podcastApi';
-import { EMPTY_PODCASTS, findPodcast, recordProgress, usePodcastStore } from './podcastStore';
+import {
+  EMPTY_PODCASTS,
+  findPodcast,
+  listenable,
+  recordProgress,
+  usePodcastStore,
+} from './podcastStore';
 import { isDone, resumeAt } from './progress';
 import { trackProgress } from './progressTracker';
 
@@ -22,13 +29,14 @@ export function usePodcastSession(): void {
     const set = usePodcastStore.setState;
     const { getState } = usePodcastStore;
     set({ ...EMPTY_PODCASTS, uid });
-    // The player follows changes to what it is playing, and draws the waveforms that came along.
+    // The player and the downloads follow changes; the waveforms that came along are drawn.
     const changed = (podcasts: Podcast[]) => {
       showWaves(
         Object.fromEntries(
           podcasts.flatMap((p) => p.episodes.flatMap((e) => (e.wave ? [[e.id, e.wave]] : []))),
         ),
       );
+      useDownloadsStore.getState().refreshInfo(listenable(getState()).flatMap(episodeSongs));
       const { queue, index, syncEpisodes } = usePlayerStore.getState();
       const playing = findPodcast(queue[index]?.podcast?.id);
       if (playing) syncEpisodes(episodeSongs(playing));

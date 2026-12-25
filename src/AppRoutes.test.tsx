@@ -265,12 +265,12 @@ describe('app shell (signed in)', () => {
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     const { unmount } = renderAt('/');
     expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
-    expect(screen.queryByText(/These songs still play/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/These still play/)).not.toBeInTheDocument();
     unmount();
 
-    useDownloadsStore.setState({ entries: { s1: {} as DownloadEntry } });
+    useDownloadsStore.setState({ entries: { s1: { song: { id: 's1' } } as DownloadEntry } });
     renderAt('/');
-    expect(await screen.findByText(/These songs still play/)).toBeInTheDocument();
+    expect(await screen.findByText(/These still play/)).toBeInTheDocument();
     useDownloadsStore.setState({ entries: {} });
     onLine.mockRestore();
   });

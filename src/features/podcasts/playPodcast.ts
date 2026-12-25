@@ -1,8 +1,10 @@
 import { toast, useToastStore } from '@/components/toastStore';
 import { usePlayerStore, type PlayerState } from '@/features/player/playerStore';
+import { downloadedPodcasts, useDownloadsStore } from '@/features/offline/downloadsStore';
 import type { Podcast } from '@/types/podcast';
+import type { Song } from '@/types/song';
 import { episodeSongs } from './episodeSongs';
-import { markEpisodes, recordProgress, usePodcastStore } from './podcastStore';
+import { findPodcast, markEpisodes, recordProgress, usePodcastStore } from './podcastStore';
 import { isDone, skippedEpisode } from './progress';
 
 const SKIPPED_TOAST_MS = 8000;
@@ -61,6 +63,33 @@ export function playFromStart(podcast: Podcast, episodeId: string): void {
     done: isDone(progressOf(podcast), episodeId),
   });
   playEpisode(podcast, episodeId, { quiet: true });
+}
+
+/**
+ * Plays an episode saved on this device, with the rest of its podcast after it. If the podcast (or this
+ * part) was deleted or made private, only the saved parts are left to play.
+ */
+export function playDownloadedEpisode(song: Song): void {
+  const { podcast } = song;
+  if (!podcast) return;
+  const live = findPodcast(podcast.id);
+  if (live?.episodes.some((e) => e.id === song.id)) {
+    playEpisode(live, song.id);
+    return;
+  }
+  const player = usePlayerStore.getState();
+  if (loadedEpisodeId(player) === song.id) {
+    player.togglePlay();
+    return;
+  }
+  const saved = downloadedPodcasts(useDownloadsStore.getState().entries).find((group) =>
+    group.some((s) => s.id === song.id),
+  ) ?? [song];
+  player.playList(
+    saved,
+    saved.findIndex((s) => s.id === song.id),
+    { type: 'podcast', id: podcast.id, name: podcast.title },
+  );
 }
 
 /** Marks an episode as finished or not. Finishing the one that is playing moves on to the next part. */

@@ -7,6 +7,7 @@ import { formatDuration } from '@/lib/formatters';
 import { PlaybackControls } from './PlaybackControls';
 import { SongCover } from './SongCover';
 import { SeekBar } from './SeekBar';
+import { SpeedButton } from './SpeedButton';
 import { usePlayerStore } from './playerStore';
 import { useQueuePanel } from './useQueuePanel';
 import { useSeek } from './useSeek';
@@ -50,6 +51,7 @@ export function PlayerBar() {
         {formatDuration(seek.durationSec)}
       </span>
 
+      <SpeedButton />
       <div className="hidden items-center lg:flex">
         <IconButton
           label={muted ? 'Unmute' : 'Mute'}

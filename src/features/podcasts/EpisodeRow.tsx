@@ -13,8 +13,13 @@ import {
 import { IconButton } from '@/components/IconButton';
 import { Menu, type MenuItem } from '@/components/Menu';
 import { MenuHeader } from '@/components/MenuHeader';
+import { DownloadMark } from '@/features/offline/DownloadMark';
+import { useDownloadsStore } from '@/features/offline/downloadsStore';
+import { useDownloadItem } from '@/features/offline/useDownloadItem';
+import { useOnlineStatus } from '@/features/pwa/useOnlineStatus';
 import type { Episode, Podcast, PodcastProgress } from '@/types/podcast';
 import { EpisodeProgressBar } from './EpisodeProgressBar';
+import { episodeSongs } from './episodeSongs';
 import { EpisodeTime } from './EpisodeTime';
 import { playEpisode, playFromStart, setEpisodeDone } from './playPodcast';
 import { PodcastCover } from './PodcastCover';
@@ -58,6 +63,11 @@ export function EpisodeRow({
   const done = isDone(progress, episode.id);
   const partWay = !done && resumeAt(episode, progress) > 0;
   const playing = isCurrent && isPlaying;
+  const online = useOnlineStatus();
+  const downloaded = useDownloadsStore((s) => Boolean(s.entries[episode.id]));
+  const downloadItem = useDownloadItem(episode.id, () =>
+    episodeSongs(podcast).find((s) => s.id === episode.id)!,
+  );
 
   const items: MenuItem[] = [
     {
@@ -70,6 +80,7 @@ export function EpisodeRow({
       icon: done ? <RotateCcw /> : <Check />,
       onSelect: () => setEpisodeDone(podcast.id, episode.id, !done),
     },
+    downloadItem,
     ...(onEdit
       ? [{ label: 'Edit part', icon: <Pencil />, separated: true, onSelect: onEdit }]
       : []),
@@ -92,6 +103,7 @@ export function EpisodeRow({
         'before:absolute before:inset-y-0 before:left-[30px] before:w-0.5 first:before:top-7 last:before:bottom-[calc(100%-1.75rem)] only:before:hidden md:before:left-[38px]',
         done ? 'before:bg-accent-soft' : 'before:bg-border',
         isDragging ? 'z-10 bg-surface shadow-pop' : isCurrent ? 'bg-tint' : 'hover:bg-hover',
+        !online && !downloaded && 'opacity-45',
       )}
     >
       <button
@@ -127,7 +139,10 @@ export function EpisodeRow({
           <span
             className={clsx('block font-medium break-words', done && !isCurrent && 'text-muted')}
           >
-            {episode.title}
+            {episode.title}{' '}
+            <span className="inline-flex align-[-2px]">
+              <DownloadMark songId={episode.id} />
+            </span>
           </span>
           {episode.description && (
             <span className="mt-0.5 line-clamp-2 max-w-[64ch] text-xs text-muted">

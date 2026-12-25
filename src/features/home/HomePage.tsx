@@ -114,9 +114,7 @@ export function HomePage() {
           <Download className="size-4.5 shrink-0 text-accent" aria-hidden />
           <p className="min-w-0 flex-1">
             <span className="block font-medium">Downloads</span>
-            <span className="block text-xs text-muted">
-              You're offline. These songs still play.
-            </span>
+            <span className="block text-xs text-muted">You're offline. These still play.</span>
           </p>
           <Link to="/library?view=downloads" className={buttonClass('secondary', 'sm')}>
             Open

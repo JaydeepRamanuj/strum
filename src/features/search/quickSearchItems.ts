@@ -12,12 +12,14 @@ import {
 } from 'lucide-react';
 import type { PublicPlaylist } from '@/features/discover/publicPlaylists';
 import { normalizeText } from '@/lib/keywords';
+import type { Podcast as PodcastDoc } from '@/types/podcast';
 import type { Playlist } from '@/types/playlist';
 import type { Song } from '@/types/song';
 
 export type QuickSearchItem =
   | { kind: 'song'; song: Song }
   | { kind: 'playlist'; id: string; name: string; to: string; songIds: string[] }
+  | { kind: 'podcast'; podcast: PodcastDoc }
   | { kind: 'page'; label: string; to: string; icon: LucideIcon }
   | { kind: 'search'; query: string };
 
@@ -36,13 +38,15 @@ export const QUICK_PAGES = [
 
 const MAX_SONGS = 5;
 const MAX_PLAYLISTS = 4;
+const MAX_PODCASTS = 3;
 
-/** What quick search offers: only pages before anything is typed, then songs and playlists first. */
+/** What quick search offers: only pages before anything is typed, then songs, playlists and podcasts first. */
 export function quickSearchItems(
   query: string,
   songs: Song[],
   own: Playlist[],
   shared: PublicPlaylist[],
+  podcasts: PodcastDoc[] = [],
 ): QuickSearchItem[] {
   const words = normalizeText(query).split(' ').filter(Boolean);
   const matches = (...texts: (string | null)[]) => {
@@ -73,6 +77,10 @@ export function quickSearchItems(
       .map(({ id, name, to, songIds }): QuickSearchItem => {
         return { kind: 'playlist', id, name, to, songIds };
       }),
+    ...podcasts
+      .filter((p) => matches(p.title))
+      .slice(0, MAX_PODCASTS)
+      .map((podcast): QuickSearchItem => ({ kind: 'podcast', podcast })),
     ...pages,
     { kind: 'search', query: query.trim() },
   ];

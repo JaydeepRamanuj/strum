@@ -11,6 +11,7 @@ import { PlaybackControls } from './PlaybackControls';
 import { SeekBar } from './SeekBar';
 import { SongCover } from './SongCover';
 import { SongFacts } from './SongFacts';
+import { SpeedButton } from './SpeedButton';
 import { usePlayerStore } from './playerStore';
 import { useQueuePanel } from './useQueuePanel';
 import { useSeek } from './useSeek';
@@ -87,7 +88,9 @@ export function NowPlayingPage() {
               )}
             </p>
           </div>
-          {!podcast && (
+          {podcast ? (
+            <SpeedButton size="md" />
+          ) : (
             <IconButton
               label="Add to playlist"
               size="lg"

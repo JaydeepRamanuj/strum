@@ -60,8 +60,17 @@ export function heardFraction(episode: Episode, progress: Progress): number {
 export const formatMinutes = (seconds: number): string =>
   formatTotalDuration(Math.max(60, seconds));
 
+/** "6 parts" for a series, "31 min" for a single episode. */
+export function podcastSize({ kind, episodes }: Podcast): string {
+  if (kind === 'single') return formatMinutes(episodes[0]?.durationSec ?? 0);
+  return `${episodes.length} ${episodes.length === 1 ? 'part' : 'parts'}`;
+}
+
 /** "31 min", or "12 min left" for an episode that was left part-way. */
-export function timeLabel(episode: Episode, progress: Progress): string {
+export function timeLabel(
+  episode: Pick<Episode, 'id' | 'durationSec'>,
+  progress: Progress,
+): string {
   const at = isDone(progress, episode.id) ? 0 : resumeAt(episode, progress);
   return at > 0
     ? `${formatMinutes(episode.durationSec - at)} left`

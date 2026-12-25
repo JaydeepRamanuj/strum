@@ -14,6 +14,7 @@ const engine = vi.hoisted(() => ({
   seek: vi.fn(),
   setVolume: vi.fn(),
   setMuted: vi.fn(),
+  setRate: vi.fn(),
   setNext: vi.fn(),
   hasLocal: vi.fn(() => false),
   subscribe: vi.fn(),
@@ -26,9 +27,10 @@ vi.mock('./audioEngine', () => {
   });
   return { audioEngine: engine, MEDIA_ERR_DECODE: 3 };
 });
+const downloaded = vi.hoisted(() => new Set<string>());
 vi.mock('@/features/offline/downloadsStore', () => ({
-  isDownloaded: () => false,
-  offlineAudioUrl: () => Promise.resolve(null),
+  isDownloaded: (id: string) => downloaded.has(id),
+  offlineAudioUrl: (id: string) => Promise.resolve(downloaded.has(id) ? `blob:${id}` : null),
 }));
 vi.mock('@/config/cloudinary', () => ({
   streamUrl: (publicId: string) => `https://stream/${publicId}`,
@@ -54,6 +56,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   engine.hasLocal.mockReturnValue(false);
   places = {};
+  downloaded.clear();
+  localStorage.clear();
   setResumePoint((s) => places[s.id] ?? 0);
   useToastStore.setState({ toasts: [] });
   usePlayerStore.setState({
@@ -66,7 +70,9 @@ beforeEach(() => {
     repeat: 'off',
     source: null,
     roomId: null,
+    speed: 1,
   });
+  vi.clearAllMocks();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -189,15 +195,6 @@ describe('podcasts in the player', () => {
     expect(useToastStore.getState().toasts[0].message).toContain('Episode a');
   });
 
-  it('says that podcasts need a connection', () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    store().playList(parts, 0, source);
-    expect(store().isPlaying).toBe(false);
-    expect(useToastStore.getState().toasts[0].message).toBe(
-      "You're offline. Podcasts need a connection to play.",
-    );
-  });
-
   it('follows edits to the series that is playing, around the current part', () => {
     store().playList([...parts, song], 1, source);
     emit({ type: 'playing' });
@@ -214,5 +211,110 @@ describe('podcasts in the player', () => {
     store().syncEpisodes(episodeSongs(series(['d', 'a'])));
     store().syncEpisodes(episodeSongs(series(['b'], { id: 'w2' })));
     expect(store().queue).toBe(before);
+  });
+});
+
+describe('playback speed', () => {
+  const rate = () => engine.setRate.mock.lastCall?.[0] as number | undefined;
+
+  it('applies to episodes, before they load, and is remembered', () => {
+    store().setSpeed(1.5);
+    expect(engine.setRate).not.toHaveBeenCalled();
+    store().playList(parts, 0, source);
+    expect(rate()).toBe(1.5);
+    expect(engine.setRate.mock.invocationCallOrder[0]).toBeLessThan(
+      engine.load.mock.invocationCallOrder[0],
+    );
+    store().setSpeed(2);
+    expect(rate()).toBe(2);
+    expect(localStorage.getItem('strum.player.speed')).toBe('2');
+  });
+
+  it('goes back to 1× for a song after an episode, joined on or not', () => {
+    usePlayerStore.setState({ speed: 2 });
+    store().playList([parts[2], song], 0, source);
+    emit({ type: 'playing' });
+    emit({ type: 'ended' });
+    expect(currentId()).toBe('s1');
+    expect(rate()).toBe(1);
+
+    store().playList([parts[2], song], 0, source);
+    expect(rate()).toBe(2);
+    emit({ type: 'playing' });
+    emit({ type: 'advanced', id: 's1', playing: true } as EngineTestEvent);
+    expect(rate()).toBe(1);
+  });
+
+  it('is 1× in a room, and back for the episode afterwards', () => {
+    usePlayerStore.setState({ speed: 2 });
+    store().playList(parts, 0, source);
+    store().enterRoom({ id: 'r1', name: 'Room' }, [song], 10);
+    expect(rate()).toBe(1);
+    store().exitRoom({ songs: parts, index: 0, positionSec: 5, source });
+    expect(rate()).toBe(2);
+  });
+
+  it('gets the next part ready earlier, as the end comes sooner', () => {
+    usePlayerStore.setState({ speed: 2 });
+    store().playList(parts, 0, source);
+    emit({ type: 'playing' });
+    engine.setNext.mockClear();
+    emit({ type: 'time', positionSec: 700, durationSec: 1000 });
+    expect(engine.setNext).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'b' }));
+  });
+});
+
+describe('podcasts without a connection', () => {
+  const online = (value: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value);
+  const message = () => useToastStore.getState().toasts.at(-1)?.message;
+  beforeEach(() => online(false));
+
+  it('plays a downloaded part from where it was left', async () => {
+    downloaded.add('b');
+    places = { b: 300 };
+    store().playList(parts, 1, source);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lastLoad()).toEqual([
+      expect.objectContaining({ id: 'b', url: 'blob:b', progressive: true }),
+      300,
+    ]);
+  });
+
+  it('refuses a part that isn’t downloaded, and loads it once back online', () => {
+    downloaded.add('b');
+    store().playList(parts, 0, source);
+    expect(store()).toMatchObject({ index: 0, isPlaying: false });
+    expect(message()).toBe('You\'re offline, and "Episode a" isn\'t downloaded.');
+    online(true);
+    store().play();
+    expect(lastLoad()[0]).toMatchObject({ id: 'a' });
+  });
+
+  it('waits at the next part rather than jumping over it', () => {
+    downloaded.add('a').add('c');
+    store().playList(parts, 0, source);
+    emit({ type: 'playing' });
+    emit({ type: 'ended' });
+    expect(store()).toMatchObject({ index: 1, isPlaying: true, isBuffering: true });
+    expect(message()).toContain('"Episode b" isn\'t downloaded');
+    online(true);
+    window.dispatchEvent(new Event('online'));
+    expect(lastLoad()[0]).toMatchObject({ id: 'b' });
+  });
+
+  it('doesn’t go past or back to an episode when looking for a song to play', () => {
+    const other = { ...song, id: 's2' };
+    downloaded.add('b');
+    // Part 1 comes first and isn't downloaded, though part 2 is.
+    store().playList([song, parts[0], parts[1]], 0, LIBRARY_SOURCE);
+    expect(store()).toMatchObject({ index: 0, isPlaying: false });
+    store().playList([parts[1], song], 1, source);
+    expect(store()).toMatchObject({ index: 1, isPlaying: false });
+    places = { b: 40 };
+    store().playList([song, parts[1]], 0, LIBRARY_SOURCE);
+    expect(store()).toMatchObject({ index: 1, positionSec: 40 });
+    downloaded.add('s2');
+    store().playList([song, other, parts[1]], 0, LIBRARY_SOURCE);
+    expect(currentId()).toBe('s2');
   });
 });

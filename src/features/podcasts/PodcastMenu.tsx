@@ -1,5 +1,7 @@
 import {
   Check,
+  CircleX,
+  Download,
   EllipsisVertical,
   Globe,
   GripVertical,
@@ -11,12 +13,15 @@ import {
 import { IconButton } from '@/components/IconButton';
 import { Menu, type MenuItem } from '@/components/Menu';
 import { MenuHeader } from '@/components/MenuHeader';
+import { useDownloadsStore } from '@/features/offline/downloadsStore';
 import { usePlayerStore } from '@/features/player/playerStore';
 import type { Podcast, PodcastProgress } from '@/types/podcast';
+import { episodeSongs } from './episodeSongs';
 import { loadedEpisodeId } from './playPodcast';
 import { PodcastCover } from './PodcastCover';
 import { markEpisodes, startOver } from './podcastStore';
-import { formatMinutes, isFinished, isStarted } from './progress';
+import { isFinished, isStarted, podcastSize } from './progress';
+import { usePodcastDownloads } from './usePodcastDownloads';
 import { report, useUpdatePodcast } from './usePodcastActions';
 
 interface PodcastMenuProps {
@@ -30,7 +35,7 @@ interface PodcastMenuProps {
 
 const OFFLINE = "Couldn't save that. Check your connection and try again.";
 
-/** Everything else that can be done with a podcast. Friends' podcasts only have progress actions. */
+/** Everything else that can be done with a podcast. Friends' podcasts have progress and downloads. */
 export function PodcastMenu({
   podcast,
   progress,
@@ -42,6 +47,7 @@ export function PodcastMenu({
   const update = useUpdatePodcast();
   const mine = !podcast.owner;
   const parts = podcast.episodes.length;
+  const { saved, downloading } = usePodcastDownloads(podcast);
 
   const restart = () => {
     const player = usePlayerStore.getState();
@@ -69,6 +75,28 @@ export function PodcastMenu({
         }
       : { label: 'Share with friends', icon: <Globe />, onSelect: onShare },
   ];
+  const downloads: MenuItem[] = [
+    ...(saved < parts
+      ? [
+          {
+            label: downloading ? 'Downloading…' : parts > 1 ? 'Download all parts' : 'Download',
+            icon: <Download />,
+            disabled: downloading,
+            onSelect: () => void useDownloadsStore.getState().download(episodeSongs(podcast)),
+          },
+        ]
+      : []),
+    ...(saved > 0 && !downloading
+      ? [
+          {
+            label: parts > 1 ? 'Remove downloads' : 'Remove download',
+            icon: <CircleX />,
+            onSelect: () =>
+              void useDownloadsStore.getState().remove(podcast.episodes.map((e) => e.id)),
+          },
+        ]
+      : []),
+  ];
   const items: MenuItem[] = [
     ...(mine ? owner : []),
     {
@@ -93,6 +121,7 @@ export function PodcastMenu({
           OFFLINE,
         ),
     },
+    ...downloads,
     ...(mine ? [{ label: 'Delete', icon: <Trash2 />, danger: true, onSelect: onDelete }] : []),
   ];
 
@@ -103,11 +132,7 @@ export function PodcastMenu({
         <MenuHeader
           image={<PodcastCover podcast={podcast} small className="w-9.5" />}
           title={podcast.title}
-          subtitle={
-            podcast.kind === 'series'
-              ? `${parts} ${parts === 1 ? 'part' : 'parts'}`
-              : formatMinutes(podcast.episodes[0]?.durationSec ?? 0)
-          }
+          subtitle={podcastSize(podcast)}
         />
       }
       trigger={({ open, toggle }) => (

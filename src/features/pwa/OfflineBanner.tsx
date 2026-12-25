@@ -4,7 +4,7 @@ import { textLinkClass } from '@/components/fieldStyles';
 import { useDownloadsStore } from '@/features/offline/downloadsStore';
 import { useOnlineStatus } from './useOnlineStatus';
 
-/** A slim bar shown while there is no connection, pointing to songs that still play. */
+/** A slim bar shown while there is no connection, pointing to what still plays. */
 export function OfflineBanner() {
   const online = useOnlineStatus();
   const downloads = useDownloadsStore((s) => Object.keys(s.entries).length);
@@ -17,14 +17,14 @@ export function OfflineBanner() {
       <WifiOff className="size-3.5 shrink-0" aria-hidden />
       {downloads > 0 ? (
         <span>
-          You're offline. Only downloaded songs can play.{' '}
+          You're offline. Only downloads can play.{' '}
           <Link to="/library?view=downloads" className={textLinkClass}>
-            Play downloads
+            Show downloads
           </Link>
         </span>
       ) : (
         <span>
-          You're offline. Your library is still here, but songs can't play and uploads are paused.
+          You're offline. Your library is still here, but nothing can play and uploads are paused.
         </span>
       )}
     </div>

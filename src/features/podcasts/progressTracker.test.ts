@@ -51,6 +51,31 @@ describe('trackProgress', () => {
     expect(save).toHaveBeenCalledTimes(2);
   });
 
+  it('saves by the clock and finishes by position, however fast it plays', () => {
+    set({ isPlaying: true, speed: 2 });
+    let at = 0;
+    // Four position updates a second, each half a second further on.
+    const play = (seconds: number) => {
+      for (let i = 0; i < seconds * 4; i++) {
+        vi.advanceTimersByTime(250);
+        set({ positionSec: (at += 0.5) });
+      }
+    };
+    play(45);
+    expect(save.mock.calls.map((c) => c[2])).toEqual([
+      { positionSec: 0, done: false },
+      { positionSec: 30, done: false },
+      { positionSec: 60, done: false },
+      { positionSec: 90, done: false },
+    ]);
+    set({ positionSec: (at = 980) });
+    save.mockClear();
+    play(4);
+    expect(save).toHaveBeenCalledWith('w1', 'a', { positionSec: 985, done: true });
+    set({ index: 1, positionSec: 0, speed: 1 });
+    expect(save.mock.calls.every((c) => c[1] !== 'a' || c[2].done)).toBe(true);
+  });
+
   it('keeps an episode finished when it is heard again', () => {
     isDone.mockReturnValue(true);
     set({ isPlaying: true, positionSec: 100 });

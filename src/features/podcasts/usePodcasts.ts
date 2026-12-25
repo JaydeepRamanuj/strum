@@ -7,6 +7,14 @@ import { listenable, usePodcastStore } from './podcastStore';
 const NO_PROGRESS: Record<string, PodcastProgress> = {};
 const newestFirst = (a: Podcast, b: Podcast) => b.addedAtMs - a.addedAtMs;
 
+/** Podcasts the user can listen to: their own, then friends'. */
+export function useListenable(): Podcast[] {
+  const own = usePodcastStore((s) => s.own);
+  const shared = usePodcastStore((s) => s.shared);
+  const uid = usePodcastStore((s) => s.uid);
+  return useMemo(() => listenable({ own, shared, uid }), [own, shared, uid]);
+}
+
 /** Podcasts the user can listen to, and how far they are in them. */
 export function usePodcasts() {
   const state = usePodcastStore();

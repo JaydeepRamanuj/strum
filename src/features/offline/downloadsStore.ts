@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { toast } from '@/components/toastStore';
-import { streamUrl } from '@/config/cloudinary';
+import { audioUrlOf } from '@/features/player/songSource';
 import type { Song } from '@/types/song';
 import {
   audioCacheSupported,
@@ -11,7 +11,7 @@ import {
   storedSongIds,
 } from './audioCache';
 
-/** One song saved on this device for offline listening. */
+/** One song or podcast episode saved on this device for offline listening. */
 export interface DownloadEntry {
   /** A copy of the song's info at download time, so it can be listed and played offline. */
   song: Song;
@@ -35,6 +35,11 @@ export interface DownloadsState {
 }
 
 const STORAGE_PREFIX = 'strum.downloads.';
+
+/** "song", "3 songs", "2 episodes". */
+export const countOf = (n: number, noun: 'song' | 'episode'): string =>
+  `${n} ${noun}${n === 1 ? '' : 's'}`;
+const nounFor = (songs: Song[]) => (songs[0]?.podcast ? 'episode' : 'song');
 
 /** Firestore timestamps don't survive JSON; the copy doesn't need them. */
 const plainSong = (song: Song): Song => ({ ...song, createdAt: null });
@@ -90,7 +95,7 @@ async function downloadOne(uid: string, song: Song): Promise<'done' | 'skipped'>
     return 'skipped';
   }
   try {
-    const bytes = await saveAudio(uid, song.id, streamUrl(song.cloudinaryPublicId), {
+    const bytes = await saveAudio(uid, song.id, audioUrlOf(song), {
       durationSec: song.durationSec,
       onProgress: (p) => setProgress(song.id, p),
     });
@@ -137,11 +142,11 @@ export const useDownloadsStore = create<DownloadsState>(() => ({
     const { uid, entries, progress } = get();
     if (!uid) return;
     if (!audioCacheSupported()) {
-      toast.error("This browser can't save songs for offline listening.");
+      toast.error("This browser can't save audio for offline listening.");
       return;
     }
     if (!navigator.onLine) {
-      toast.error("You're offline. Connect to the internet to download songs.");
+      toast.error("You're offline. Connect to the internet to download.");
       return;
     }
     const todo = songs.filter((s) => !entries[s.id] && progress[s.id] === undefined);
@@ -160,7 +165,7 @@ export const useDownloadsStore = create<DownloadsState>(() => ({
       cancelled.delete(s.id);
       setProgress(s.id, 0);
     }
-    if (todo.length > 1) toast.info(`Downloading ${todo.length} songs…`);
+    if (todo.length > 1) toast.info(`Downloading ${countOf(todo.length, nounFor(todo))}…`);
 
     const results = todo.map((song) => {
       const job = queueTail.then(() => downloadOne(uid, song));
@@ -177,12 +182,14 @@ export const useDownloadsStore = create<DownloadsState>(() => ({
       toast.error(
         todo.length === 1
           ? `Couldn't download "${todo[0].title}". Try again.`
-          : `Couldn't download ${failures.length} of ${todo.length} songs. Try again.`,
+          : `Couldn't download ${failures.length} of ${countOf(todo.length, nounFor(todo))}. Try again.`,
       );
     }
     if (done > 0 && failures.length === 0) {
       toast.success(
-        todo.length === 1 ? `Downloaded "${todo[0].title}"` : `Downloaded ${done} songs`,
+        todo.length === 1
+          ? `Downloaded "${todo[0].title}"`
+          : `Downloaded ${countOf(done, nounFor(todo))}`,
       );
     }
   },
@@ -234,11 +241,27 @@ export async function offlineAudioUrl(songId: string): Promise<string | null> {
   }
 }
 
-/** Downloaded songs, newest download first. */
-export function downloadedSongs(entries: Record<string, DownloadEntry>): Song[] {
-  return Object.values(entries)
+const newestFirst = (entries: Record<string, DownloadEntry>): Song[] =>
+  Object.values(entries)
     .sort((a, b) => b.savedAt - a.savedAt)
     .map((e) => e.song);
+
+/** Downloaded songs, newest download first. Without podcast episodes. */
+export const downloadedSongs = (entries: Record<string, DownloadEntry>): Song[] =>
+  newestFirst(entries).filter((s) => !s.podcast);
+
+/** Downloaded episodes by podcast, the newest download first; the parts of each in order. */
+export function downloadedPodcasts(entries: Record<string, DownloadEntry>): Song[][] {
+  const groups = new Map<string, Song[]>();
+  for (const song of newestFirst(entries)) {
+    if (!song.podcast) continue;
+    const group = groups.get(song.podcast.id);
+    if (group) group.push(song);
+    else groups.set(song.podcast.id, [song]);
+  }
+  return [...groups.values()].map((group) =>
+    group.sort((a, b) => a.podcast!.part - b.podcast!.part),
+  );
 }
 
 export function downloadedBytes(entries: Record<string, DownloadEntry>): number {

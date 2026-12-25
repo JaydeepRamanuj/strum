@@ -209,6 +209,13 @@ class AudioEngine {
     this.el().muted = muted;
   }
 
+  /** Playback speed. Also the default, which the element goes back to whenever it loads a source. */
+  setRate(rate: number): void {
+    const el = this.el();
+    el.defaultPlaybackRate = rate;
+    el.playbackRate = rate;
+  }
+
   private emit(event: EngineEvent): void {
     for (const listener of this.listeners) listener(event);
   }

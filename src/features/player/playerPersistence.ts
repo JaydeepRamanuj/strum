@@ -4,6 +4,7 @@ import type { Song } from '@/types/song';
 
 const QUEUE_KEY = 'strum.player.queue';
 const VOLUME_KEY = 'strum.player.volume';
+const SPEED_KEY = 'strum.player.speed';
 const QUEUE_PANEL_KEY = 'strum.player.queuePanel';
 
 export interface QueueSnapshot {
@@ -58,6 +59,26 @@ export function saveVolume(volume: number): void {
     localStorage.setItem(VOLUME_KEY, String(volume));
   } catch {
     // Not persisted; the default volume applies next time.
+  }
+}
+
+/** Playback speeds for podcasts. */
+export const SPEEDS = [0.8, 1, 1.2, 1.5, 1.75, 2];
+
+export function loadSpeed(): number {
+  try {
+    const saved = Number(localStorage.getItem(SPEED_KEY));
+    return SPEEDS.includes(saved) ? saved : 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function saveSpeed(speed: number): void {
+  try {
+    localStorage.setItem(SPEED_KEY, String(speed));
+  } catch {
+    // Not persisted; podcasts play at 1× next time.
   }
 }
 

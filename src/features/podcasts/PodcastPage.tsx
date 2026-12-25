@@ -17,6 +17,7 @@ import { EditPodcastDialog } from './EditPodcastDialog';
 import { EpisodeTime } from './EpisodeTime';
 import { loadedEpisodeId, playEpisode } from './playPodcast';
 import { PodcastCover } from './PodcastCover';
+import { PodcastDownloadNote } from './PodcastDownloadNote';
 import { PodcastMenu } from './PodcastMenu';
 import { findPodcast, usePodcastStore } from './podcastStore';
 import {
@@ -179,6 +180,7 @@ export function PodcastPage() {
             {podcast.isPublic ? 'Friends can find it in Discover' : 'Only you can see it'}
           </p>
         )}
+        <PodcastDownloadNote podcast={podcast} />
         {series && podcast.description && (
           <p className="mt-2 max-w-[60ch] whitespace-pre-line text-fg">{podcast.description}</p>
         )}

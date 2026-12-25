@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useDownloadsStore } from '@/features/offline/downloadsStore';
 import { usePlayerStore } from '@/features/player/playerStore';
 import { FakeAuthProvider, fakeAuth } from '@/test/fakeAuth';
 import { episode, progress, series } from '@/test/podcastFixtures';
@@ -21,12 +22,14 @@ vi.mock('@/features/player/audioEngine', () => ({
     seek: vi.fn(),
     setVolume: vi.fn(),
     setMuted: vi.fn(),
+    setRate: vi.fn(),
     setNext: vi.fn(),
     hasLocal: () => false,
     subscribe: () => () => undefined,
   },
 }));
 
+import { episodeSongs } from './episodeSongs';
 import { PodcastPage } from './PodcastPage';
 import { usePodcastStore } from './podcastStore';
 
@@ -92,7 +95,27 @@ describe('a series', () => {
     expect(screen.queryByRole('button', { name: 'Add parts' })).not.toBeInTheDocument();
     fireEvent.click(button('More options'));
     const items = within(screen.getByRole('menu')).getAllByRole('menuitem');
-    expect(items.map((i) => i.textContent)).toEqual(['Start over', 'Mark all as finished']);
+    expect(items.map((i) => i.textContent)).toEqual([
+      'Start over',
+      'Mark all as finished',
+      'Download all parts',
+    ]);
+  });
+
+  it('downloads all parts, and shows what is on this device', () => {
+    const download = vi.spyOn(useDownloadsStore.getState(), 'download').mockResolvedValue();
+    const podcast = series(['a', 'b', 'c']);
+    show(podcast);
+    menu('More options', 'Download all parts');
+    expect(download).toHaveBeenCalledWith(episodeSongs(podcast));
+
+    const saved = { song: episodeSongs(podcast)[0], bytes: 1, savedAt: 1 };
+    act(() => useDownloadsStore.setState({ entries: { a: saved } }));
+    expect(screen.getByText('1 of 3 parts downloaded')).toBeInTheDocument();
+    fireEvent.click(button('More options for Episode a'));
+    expect(screen.getByRole('menuitem', { name: 'Remove download' })).toBeInTheDocument();
+    act(() => useDownloadsStore.setState({ entries: {} }));
+    download.mockRestore();
   });
 
   it('shares after asking', async () => {

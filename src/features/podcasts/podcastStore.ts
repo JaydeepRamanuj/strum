@@ -32,7 +32,11 @@ export const usePodcastStore = create<PodcastState>(() => EMPTY_PODCASTS);
 const get = usePodcastStore.getState;
 
 /** The user's own podcasts (not deleted), then friends' shared ones. */
-export function listenable({ own, shared, uid }: PodcastState): Podcast[] {
+export function listenable({
+  own,
+  shared,
+  uid,
+}: Pick<PodcastState, 'own' | 'shared' | 'uid'>): Podcast[] {
   return [
     ...(own ?? []).filter((p) => !p.deleted),
     ...(shared ?? []).filter((p) => p.owner?.uid !== uid),

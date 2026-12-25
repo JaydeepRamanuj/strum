@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import type { Podcast, PodcastProgress } from '@/types/podcast';
 import { PodcastCover } from './PodcastCover';
-import { formatMinutes, isStarted } from './progress';
+import { isStarted, podcastSize } from './progress';
 import { SeriesProgress } from './SeriesProgress';
 
 interface PodcastCardProps {
@@ -13,11 +13,6 @@ interface PodcastCardProps {
 
 /** Grid card. */
 export function PodcastCard({ podcast, progress, mine }: PodcastCardProps) {
-  const parts = podcast.episodes.length;
-  const size =
-    podcast.kind === 'series'
-      ? `${parts} ${parts === 1 ? 'part' : 'parts'}`
-      : formatMinutes(podcast.episodes[0]?.durationSec ?? 0);
   return (
     <NavLink to={`/podcast/${podcast.id}`} className="group/card block">
       <PodcastCover podcast={podcast} />
@@ -25,7 +20,7 @@ export function PodcastCard({ podcast, progress, mine }: PodcastCardProps) {
         {podcast.title}
       </span>
       <span className="block truncate text-xs text-muted">
-        {mine ? 'You' : podcast.owner?.name}, {size}
+        {mine ? 'You' : podcast.owner?.name}, {podcastSize(podcast)}
         {!podcast.isPublic && ', private'}
       </span>
       {isStarted(podcast, progress) && (
