@@ -82,7 +82,8 @@ service cloud.firestore {
 
     // Discover: a public copy of a playlist its owner shared. The owner writes it, and only while
     // their own playlist (same id) is public after the same batch and has the same name,
-    // description and song list, so the two can't differ. Rules can't check that every song is
+    // description and song list, so the two can't differ. While it is collaborative, a friend may add
+    // one public song at a time, or remove one they added (docs/phase-12). Rules can't check that every song is
     // public; the app only puts public songs in and Discover hides any that stop being public.
     match /publicPlaylists/{playlistId} {
       allow read: if isFriend();
@@ -90,7 +91,11 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && (resource == null || resource.data.ownerUid == request.auth.uid)
         && validPublicPlaylist(request.resource.data)
-        && ownPlaylistMatches(playlistId, request.resource.data);
+        && playlistMatches(request.auth.uid, playlistId, request.resource.data);
+      // A friend adding or removing their own song while the playlist is collaborative.
+      allow update: if isFriend()
+        && validContribution(resource.data, request.resource.data)
+        && playlistMatches(resource.data.ownerUid, playlistId, request.resource.data);
       allow delete: if isFriend()
         && (resource == null || resource.data.ownerUid == request.auth.uid);
     }
@@ -109,6 +114,47 @@ service cloud.firestore {
         && (resource == null || resource.data.ownerUid == request.auth.uid || isAdmin());
     }
 
+    // Trending: everyone's plays of public songs, one document per UTC day (id like 2026-1-5, no
+    // zero padding). A write adds exactly 1 to the song named in `lastSongId`, which must be public.
+    // Only today's and yesterday's documents can change. No user id is stored.
+    match /trendingDays/{day} {
+      allow read: if isFriend();
+      allow create: if isFriend() && validTrendingPlay(day, request.resource.data, {});
+      allow update: if isFriend()
+        && validTrendingPlay(day, request.resource.data, resource.data.counts);
+      allow delete: if false;
+    }
+
+    // Rooms (docs/phase-13-rooms.md): one per person, the id is the owner's uid. Friends can read it;
+    // only the owner changes it, including what is playing.
+    match /rooms/{roomId} {
+      allow read: if isFriend();
+      allow create, update: if isMe(roomId) && validRoom(roomId, request.resource.data);
+      allow delete: if isMe(roomId);
+
+      // Songs listeners ask for. The id is the asker's uid and a slot (0-2), and an existing request
+      // can't be overwritten, so nobody can have more than three waiting. The owner deletes a
+      // request when accepting or declining it; the asker can take it back.
+      match /requests/{requestId} {
+        allow read: if isFriend();
+        allow create: if isFriend() && validRequest(requestId, request.resource.data);
+        allow update: if false;
+        allow delete: if isFriend()
+          && (request.auth.uid == roomId || resource.data.uid == request.auth.uid);
+      }
+
+      // Who is listening. Each person refreshes their own entry.
+      match /listeners/{uid} {
+        allow read: if isFriend();
+        allow create, update: if isMe(uid)
+          && request.resource.data.keys().hasOnly(['name', 'seenAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 100
+          && request.resource.data.seenAt == request.time;
+        allow delete: if isMe(uid);
+      }
+    }
+
+    // Includes `lastQueue`, `pinnedPlaylists` and `clockAt`, which only this user reads.
     match /users/{uid} {
       allow read, write: if isMe(uid);
 
@@ -126,6 +172,11 @@ service cloud.firestore {
       match /playlists/{playlistId} {
         allow read, delete: if isMe(uid);
         allow create, update: if isMe(uid) && validPlaylist(request.resource.data);
+        // The other half of a friend's write to a collaborative playlist (publicPlaylists above).
+        allow update: if isFriend()
+          && resource.data.isPublic == true
+          && validContribution(resource.data, request.resource.data)
+          && publicCopyMatches(uid, playlistId, request.resource.data);
       }
       // Play counts for Top songs. A play adds exactly 1 to the count; only this user sees them.
       match /playStats/{songId} {
@@ -197,7 +248,9 @@ service cloud.firestore {
     function validPlaylist(d) {
       return d.name is string && d.name.size() > 0 && d.name.size() <= 100
         && d.songIds is list && d.songIds.size() <= 5000
-        && (!('isPublic' in d) || d.isPublic is bool);
+        && (!('isPublic' in d) || d.isPublic is bool)
+        && d.get('collaborative', false) is bool
+        && d.get('addedBy', {}) is map;
     }
     function validPublicPlaylist(d) {
       return d.ownerUid is string
@@ -209,20 +262,92 @@ service cloud.firestore {
         && d.sharedAt is timestamp
         && d.updatedAt is timestamp;
     }
-    // The caller's own playlist with this id, as it will be after this write/batch, is public and
-    // has the same name, description and songs as the public copy `d`.
-    function ownPlaylistMatches(playlistId, d) {
-      let path = /databases/$(database)/documents/users/$(request.auth.uid)/playlists/$(playlistId);
+    // The owner's playlist with this id, as it will be after this write/batch, is public and has
+    // the same name, description, songs and collaborative fields as the public copy `d`.
+    function playlistMatches(uid, playlistId, d) {
+      let path = /databases/$(database)/documents/users/$(uid)/playlists/$(playlistId);
       return existsAfter(path)
         && getAfter(path).data.isPublic == true
         && getAfter(path).data.name == d.name
         && getAfter(path).data.get('description', null) == d.description
-        && getAfter(path).data.songIds == d.songIds;
+        && getAfter(path).data.songIds == d.songIds
+        && getAfter(path).data.get('collaborative', false) == d.get('collaborative', false)
+        && getAfter(path).data.get('addedBy', {}) == d.get('addedBy', {});
+    }
+    // The public copy of `uid`'s playlist has the same songs as `d` after this write/batch.
+    function publicCopyMatches(uid, playlistId, d) {
+      let path = /databases/$(database)/documents/publicPlaylists/$(playlistId);
+      return existsAfter(path)
+        && getAfter(path).data.ownerUid == uid
+        && getAfter(path).data.songIds == d.songIds
+        && getAfter(path).data.get('addedBy', {}) == d.get('addedBy', {});
+    }
+    // A friend's change to a collaborative playlist: the song named in `lastSongId`, and nothing
+    // else, is added at the end under the friend's uid, or removed if the friend had added it.
+    function validContribution(before, after) {
+      let id = after.lastSongId;
+      let wasBy = before.get('addedBy', {});
+      let isBy = after.get('addedBy', {});
+      return before.get('collaborative', false) == true
+        && after.diff(before).affectedKeys()
+             .hasOnly(['songIds', 'addedBy', 'lastSongId', 'updatedAt'])
+        && after.updatedAt == request.time
+        && id is string
+        && isBy.diff(wasBy).affectedKeys().hasOnly([id])
+        && (
+          (!(id in before.songIds)
+            && after.songIds == before.songIds.concat([id])
+            && after.songIds.size() <= 5000
+            && isBy[id].keys().hasOnly(['uid', 'name'])
+            && isBy[id].uid == request.auth.uid
+            && isBy[id].name is string && isBy[id].name.size() > 0 && isBy[id].name.size() <= 100
+            && exists(/databases/$(database)/documents/publicSongs/$(id)))
+          || (id in before.songIds
+            && wasBy[id].uid == request.auth.uid
+            && after.songIds == before.songIds.removeAll([id])
+            && !(id in isBy))
+        );
     }
     function validPlayStat(d) {
       return d.count is int && d.count >= 1
         && d.lastPlayedAt is timestamp
         && d.keys().hasOnly(['count', 'lastPlayedAt']);
+    }
+    function validRoom(roomId, d) {
+      return d.ownerUid == roomId
+        && d.ownerName is string && d.ownerName.size() > 0 && d.ownerName.size() <= 100
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.genre is string && d.genre.size() <= 40
+        && (d.description == null || (d.description is string && d.description.size() <= 300))
+        && d.activeTimes is string && d.activeTimes.size() <= 100
+        && d.songs is list && d.songs.size() <= 100
+        && (d.startedAtMs == null || d.startedAtMs is number)
+        && d.closing is bool;
+    }
+    function validRequest(requestId, d) {
+      return d.keys().hasOnly(['uid', 'name', 'song', 'createdAt'])
+        && d.uid == request.auth.uid
+        && requestId in [d.uid + '_0', d.uid + '_1', d.uid + '_2']
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.createdAt == request.time
+        && d.song is map
+        && d.song.id is string
+        && d.song.title is string && d.song.title.size() <= 200
+        && exists(/databases/$(database)/documents/publicSongs/$(d.song.id));
+    }
+    function dayId(t) {
+      return string(t.year()) + '-' + string(t.month()) + '-' + string(t.day());
+    }
+    // `before` is the day's counts as they are now ({} for the first play of the day).
+    function validTrendingPlay(day, d, before) {
+      return (day == dayId(request.time) || day == dayId(request.time - duration.value(1, 'd')))
+        && d.keys().hasOnly(['counts', 'lastSongId', 'updatedAt'])
+        && d.updatedAt == request.time
+        && d.lastSongId is string
+        && d.counts is map
+        && d.counts.diff(before).affectedKeys().hasOnly([d.lastSongId])
+        && d.counts[d.lastSongId] == before.get(d.lastSongId, 0) + 1
+        && exists(/databases/$(database)/documents/publicSongs/$(d.lastSongId));
     }
     function validFolder(d) {
       return d.name is string && d.name.size() > 0 && d.name.size() <= 100;

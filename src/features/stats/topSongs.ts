@@ -1,7 +1,7 @@
 import type { Song } from '@/types/song';
 import type { PlayStat } from './playStatsApi';
 
-/** The Top songs page shows this many. */
+/** The My top songs tab shows this many. */
 export const TOP_COUNT = 10;
 
 export interface TopSong {
@@ -25,3 +25,5 @@ export function resolveTopSongs(
     .slice(0, limit)
     .map((s) => ({ song: byId.get(s.songId) as Song, count: s.count }));
 }
+
+export const playsLabel = (count: number): string => `${count} ${count === 1 ? 'play' : 'plays'}`;

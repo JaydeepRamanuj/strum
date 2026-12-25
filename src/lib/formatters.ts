@@ -29,3 +29,22 @@ export function formatTotalDuration(seconds: number): string {
   if (h === 0) return `${m} min`;
   return m === 0 ? `${h} hr` : `${h} hr ${m} min`;
 }
+
+/** "Just now", "5 min ago", "3 hr ago", "2 days ago", then a date from a week on. */
+export function formatTimeAgo(ms: number, nowMs: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '';
+  const minutes = Math.floor((nowMs - ms) / 60_000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return days === 1 ? '1 day ago' : `${days} days ago`;
+  const date = new Date(ms);
+  const sameYear = date.getFullYear() === new Date(nowMs).getFullYear();
+  return date.toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}

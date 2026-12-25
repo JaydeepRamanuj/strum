@@ -8,12 +8,10 @@ import { PlayerBar } from '@/features/player/PlayerBar';
 import { QueuePanel } from '@/features/player/QueuePanel';
 import { usePlayerStore } from '@/features/player/playerStore';
 import { usePlayerKeyboard } from '@/features/player/usePlayerKeyboard';
-import { usePlayerLifecycle } from '@/features/player/usePlayerLifecycle';
 import { OfflineBadge } from '@/features/offline/OfflineBadge';
 import { useOfflineDownloads } from '@/features/offline/useOfflineDownloads';
 import { OfflineBanner } from '@/features/pwa/OfflineBanner';
 import { useIosInstallHint } from '@/features/pwa/useInstallApp';
-import { usePlayCounting } from '@/features/stats/usePlayCounting';
 import { BottomTabBar } from './BottomTabBar';
 import { Sidebar } from './Sidebar';
 
@@ -22,9 +20,7 @@ import { Sidebar } from './Sidebar';
  * Mobile: slim top bar (logo + account), main, and a mini-player above the bottom tab bar.
  */
 export function AppLayout() {
-  usePlayerLifecycle();
   usePlayerKeyboard();
-  usePlayCounting();
   useIosInstallHint();
   useOfflineDownloads();
   const queueOpen = usePlayerStore((s) => s.queueOpen);

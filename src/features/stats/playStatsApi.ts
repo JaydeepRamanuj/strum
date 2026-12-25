@@ -18,11 +18,14 @@ export interface PlayStat {
   lastPlayedAtMs: number;
 }
 
+/** Most played first (My top songs), or most recently played first (Recently played). */
+export type PlayStatOrder = 'count' | 'lastPlayedAt';
+
 /**
  * Stats are read this many at a time. Songs that were deleted or made private are filtered out
- * afterwards, so this is more than the 10 the page shows.
+ * afterwards, so this is more than the 10 or 30 the page shows.
  */
-export const TOP_FETCH = 25;
+const FETCH_COUNT: Record<PlayStatOrder, number> = { count: 25, lastPlayedAt: 60 };
 
 const statRef = (uid: string, songId: string) => doc(db, 'users', uid, 'playStats', songId);
 
@@ -35,26 +38,29 @@ export async function recordPlay(uid: string, songId: string): Promise<void> {
   );
 }
 
-/** Live list of the user's most played songs, highest count first. */
+/** Live list of the user's most played, or most recently played, songs. */
 export function subscribePlayStats(
   uid: string,
+  order: PlayStatOrder,
   onNext: (stats: PlayStat[]) => void,
   onError: (error: Error) => void,
 ): () => void {
   const q = query(
     collection(db, 'users', uid, 'playStats'),
-    orderBy('count', 'desc'),
-    limit(TOP_FETCH),
+    orderBy(order, 'desc'),
+    limit(FETCH_COUNT[order]),
   );
   return onSnapshot(
     q,
     (snap) =>
       onNext(
         snap.docs.map((d) => {
-          const at = d.data().lastPlayedAt as { toMillis?: () => number } | null | undefined;
+          // A play saved a moment ago has no server time yet: use this device's time for it.
+          const data = d.data({ serverTimestamps: 'estimate' });
+          const at = data.lastPlayedAt as { toMillis?: () => number } | null | undefined;
           return {
             songId: d.id,
-            count: typeof d.data().count === 'number' ? d.data().count : 0,
+            count: typeof data.count === 'number' ? data.count : 0,
             lastPlayedAtMs: typeof at?.toMillis === 'function' ? at.toMillis() : 0,
           };
         }),

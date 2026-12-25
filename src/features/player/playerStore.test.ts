@@ -845,3 +845,82 @@ describe('pressing play while offline', () => {
     expect(engine.load).toHaveBeenLastCalledWith(trk('https://stream/pid/b'), 42);
   });
 });
+
+describe('listening in a room', () => {
+  const room = { id: 'r1', name: 'Lo-fi' };
+  const enter = (list = songs, at = 42) => store().enterRoom(room, list, at);
+
+  it("plays the room's song from where the room is, with shuffle and repeat off", () => {
+    store().toggleShuffle();
+    store().cycleRepeat();
+    enter();
+    expect(engine.load).toHaveBeenLastCalledWith(trk('https://stream/pid/a'), 42);
+    expect(engine.play).toHaveBeenCalled();
+    expect(store()).toMatchObject({
+      roomId: 'r1',
+      index: 0,
+      shuffle: false,
+      repeat: 'off',
+      source: { type: 'room', id: 'r1', name: 'Lo-fi' },
+    });
+  });
+
+  it('gives a listener no way to change the music', () => {
+    enter();
+    engine.load.mockClear();
+    const before = store().queue;
+    store().next();
+    store().prev();
+    store().seek(5);
+    store().toggleShuffle();
+    store().cycleRepeat();
+    store().playNext(song('x'));
+    store().addToQueue(song('x'));
+    store().removeFromQueue(1);
+    store().moveInQueue(1, 2);
+    store().clearQueue();
+    expect(engine.load).not.toHaveBeenCalled();
+    expect(engine.seek).not.toHaveBeenCalled();
+    expect(store().queue).toBe(before);
+    expect(store()).toMatchObject({ index: 0, shuffle: false, repeat: 'off', roomId: 'r1' });
+  });
+
+  it('follows changes to what is up next without touching the current song', () => {
+    enter();
+    engine.load.mockClear();
+    store().setRoomUpcoming([songs[3]]);
+    expect(store().queue.map((s) => s.id)).toEqual(['a', 'd']);
+    expect(engine.load).not.toHaveBeenCalled();
+  });
+
+  it('leaves the room when the user plays something else', () => {
+    enter();
+    store().playList([song('x')], 0, LIBRARY_SOURCE);
+    expect(store()).toMatchObject({ roomId: null, source: LIBRARY_SOURCE });
+    store().seek(5);
+    expect(engine.seek).toHaveBeenLastCalledWith(5);
+  });
+
+  it("puts the user's own queue back, paused, when the room is over", () => {
+    enter();
+    store().exitRoom({ songs: [songs[1], songs[2]], index: 1, positionSec: 30, source: null });
+    expect(engine.pause).toHaveBeenCalled();
+    expect(store().queue.map((s) => s.id)).toEqual(['b', 'c']);
+    expect(store()).toMatchObject({ roomId: null, index: 1, positionSec: 30, isPlaying: false });
+  });
+
+  it('leaves an empty player when the user had nothing queued', () => {
+    enter();
+    store().exitRoom(null);
+    expect(store()).toMatchObject({ roomId: null, queue: [], isPlaying: false, source: null });
+  });
+
+  it("doesn't start over when the room's queue has run out", () => {
+    enter([songs[0]]);
+    emit({ type: 'ended' });
+    engine.load.mockClear();
+    store().play();
+    expect(engine.load).not.toHaveBeenCalled();
+    expect(store().isPlaying).toBe(false);
+  });
+});

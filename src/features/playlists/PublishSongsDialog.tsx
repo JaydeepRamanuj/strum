@@ -9,6 +9,8 @@ interface PublishSongsDialogProps {
   title: string;
   confirmLabel: string;
   plan: PublishPlan;
+  /** Why the songs have to be public. */
+  reason?: string;
   /** Does the work. Throwing keeps the dialog open and shows the error. */
   onConfirm: () => Promise<void>;
   onClose: () => void;
@@ -35,13 +37,14 @@ function Titles({ heading, titles }: { heading: string; titles: string[] }) {
 }
 
 /**
- * Explains what a public playlist needs before it can be shared: songs made public, songs swapped
+ * Explains what a public playlist (or a room) needs before songs can go into it: songs made public, songs swapped
  * for the copy already in Discover, and songs that are gone. The user confirms or cancels.
  */
 export function PublishSongsDialog({
   title,
   confirmLabel,
   plan,
+  reason = 'Everyone on Strum can see a public playlist, so every song in it has to be public too.',
   onConfirm,
   onClose,
 }: PublishSongsDialogProps) {
@@ -75,9 +78,7 @@ export function PublishSongsDialog({
         </>
       }
     >
-      <p className="mb-3 text-sm text-muted">
-        Everyone on Strum can see a public playlist, so every song in it has to be public too.
-      </p>
+      <p className="mb-3 text-sm text-muted">{reason}</p>
       <div className="space-y-3">
         <Titles
           heading={`${plan.toShare.length} ${plan.toShare.length === 1 ? 'song' : 'songs'} will be made public`}

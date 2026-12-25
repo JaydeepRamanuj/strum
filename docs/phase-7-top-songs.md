@@ -1,5 +1,7 @@
 # Phase 7 — Top songs
 
+> Changed in [phase 11](phase-11-trending-and-pins.md): this page is now the "My top songs" tab of Trending (`/trending?tab=mine`).
+
 **Goal:** each user sees their own 10 most listened songs.
 
 ## Data

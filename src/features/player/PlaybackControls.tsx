@@ -13,6 +13,8 @@ export function PlaybackControls({ size = 'md' }: PlaybackControlsProps) {
   const hasSong = usePlayerStore((s) => s.queue.length > 0);
   const shuffle = usePlayerStore((s) => s.shuffle);
   const repeat = usePlayerStore((s) => s.repeat);
+  // In a room only play and pause work; the room's creator chooses the music.
+  const inRoom = usePlayerStore((s) => s.roomId !== null);
   const { togglePlay, next, prev, toggleShuffle, cycleRepeat } = usePlayerStore.getState();
 
   const big = size === 'lg';
@@ -29,14 +31,14 @@ export function PlaybackControls({ size = 'md' }: PlaybackControlsProps) {
         className={clsx(shuffle && 'text-accent')}
         icon={<Shuffle className="size-4" />}
         onClick={toggleShuffle}
-        disabled={!hasSong}
+        disabled={!hasSong || inRoom}
       />
       <IconButton
         label="Previous"
         size={big ? 'lg' : 'md'}
         icon={<SkipBack className={big ? 'size-7' : 'size-5'} />}
         onClick={prev}
-        disabled={!hasSong}
+        disabled={!hasSong || inRoom}
       />
       <IconButton
         label={isPlaying ? 'Pause' : 'Play'}
@@ -60,7 +62,7 @@ export function PlaybackControls({ size = 'md' }: PlaybackControlsProps) {
         size={big ? 'lg' : 'md'}
         icon={<SkipForward className={big ? 'size-7' : 'size-5'} />}
         onClick={next}
-        disabled={!hasSong}
+        disabled={!hasSong || inRoom}
       />
       <IconButton
         label={repeatLabel}
@@ -68,7 +70,7 @@ export function PlaybackControls({ size = 'md' }: PlaybackControlsProps) {
         className={clsx(repeat !== 'off' && 'text-accent')}
         icon={<RepeatIcon className="size-4" />}
         onClick={cycleRepeat}
-        disabled={!hasSong}
+        disabled={!hasSong || inRoom}
       />
     </div>
   );

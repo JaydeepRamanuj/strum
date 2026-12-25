@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { Select } from '@/components/Select';
 import { PageHeader } from '@/components/PageHeader';
 import { Spinner } from '@/components/Spinner';
+import { PinnedLibrarySection } from '@/features/discover/PinnedLibrarySection';
 import { FolderContents } from '@/features/folders/FolderContents';
 import { DownloadsList } from '@/features/offline/DownloadsList';
 import { useDownloadsStore } from '@/features/offline/downloadsStore';
@@ -153,7 +154,12 @@ export function LibraryPage() {
         </div>
       </div>
 
-      {view === 'playlists' && <FolderContents folderId={null} />}
+      {view === 'playlists' && (
+        <>
+          <PinnedLibrarySection />
+          <FolderContents folderId={null} />
+        </>
+      )}
 
       {view === 'downloads' && <DownloadsList />}
 

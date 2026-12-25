@@ -11,6 +11,7 @@ export function MiniPlayer() {
   const needsTap = usePlayerStore((s) => s.needsTap);
   const positionSec = usePlayerStore((s) => s.positionSec);
   const durationSec = usePlayerStore((s) => s.durationSec);
+  const roomName = usePlayerStore((s) => (s.roomId !== null ? s.source?.name : undefined));
   const { togglePlay } = usePlayerStore.getState();
 
   if (!song) return null;
@@ -30,7 +31,7 @@ export function MiniPlayer() {
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">{song.title}</p>
             <p className="truncate text-xs text-muted">
-              {needsTap ? 'Tap play to start' : song.artist}
+              {needsTap ? 'Tap play to start' : [song.artist, roomName].filter(Boolean).join(' · ')}
             </p>
           </div>
         </Link>

@@ -13,7 +13,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { Globe, ListMusic, Play, Plus, Shuffle } from 'lucide-react';
+import { Globe, ListMusic, Play, Plus, Shuffle, UsersRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/Button';
@@ -173,6 +173,12 @@ export function PlaylistPage() {
                 Public
               </span>
             )}
+            {playlist.collaborative && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs">
+                <UsersRound className="size-3" aria-hidden />
+                Friends can add songs
+              </span>
+            )}
             <span>
               {songs.length} {songs.length === 1 ? 'song' : 'songs'}
               {songs.length > 0 && ` · ${formatTotalDuration(totalDurationSec(songs))}`}
@@ -282,7 +288,13 @@ export function PlaylistPage() {
                     onTogglePublic={
                       isOwnSong(song, uid) ? () => actions.togglePublic(song) : undefined
                     }
-                    byline={isOwnSong(song, uid) ? undefined : `Shared by ${song.owner?.name}`}
+                    byline={
+                      playlist.addedBy[song.id]
+                        ? `Added by ${playlist.addedBy[song.id].name}`
+                        : isOwnSong(song, uid)
+                          ? undefined
+                          : `Shared by ${song.owner?.name}`
+                    }
                     onAddToPlaylist={() => actions.addToPlaylist([song.id])}
                     onRemoveFromPlaylist={() => removeFromPlaylist(song.id, song.title)}
                   />

@@ -11,6 +11,7 @@ export function SeekBar() {
   const durationSec = usePlayerStore((s) => s.durationSec);
   const seek = usePlayerStore((s) => s.seek);
   const hasSong = usePlayerStore((s) => s.queue.length > 0);
+  const inRoom = usePlayerStore((s) => s.roomId !== null);
 
   const [dragValue, setDragValue] = useState<number | null>(null);
   const dragging = useRef(false);
@@ -28,7 +29,7 @@ export function SeekBar() {
         max={max}
         step={0.1}
         value={shown}
-        disabled={!hasSong || max === 0}
+        disabled={!hasSong || max === 0 || inRoom}
         onPointerDown={() => {
           dragging.current = true;
         }}

@@ -9,6 +9,8 @@ import {
   Play,
   Shuffle,
   Trash2,
+  UserRoundPlus,
+  UserRoundX,
 } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmModal } from '@/components/ConfirmModal';
@@ -30,6 +32,7 @@ import {
   movePlaylist,
   publishPlaylist,
   renamePlaylist,
+  setCollaborative,
   unpublishPlaylist,
 } from './playlistApi';
 import { planIsClean, type PublishPlan } from './publicPlaylistPlan';
@@ -111,6 +114,21 @@ export function PlaylistActionsMenu({
     }
   };
 
+  const toggleCollaborative = async () => {
+    if (!uid) return;
+    const on = !playlist.collaborative;
+    try {
+      await setCollaborative(uid, playlist.id, on);
+      toast.success(
+        on
+          ? `Friends can now add songs to “${playlist.name}”`
+          : `Only you can add songs to “${playlist.name}” now`,
+      );
+    } catch (err) {
+      toast.error(friendlyError(err, "Couldn't change that. Check your connection and try again."));
+    }
+  };
+
   return (
     <>
       <Menu
@@ -145,6 +163,21 @@ export function PlaylistActionsMenu({
           playlist.isPublic
             ? { label: 'Make private', icon: <Lock />, onSelect: makePrivate }
             : { label: 'Make public', icon: <Globe />, onSelect: makePublic },
+          ...(playlist.isPublic
+            ? [
+                playlist.collaborative
+                  ? {
+                      label: 'Stop friends adding songs',
+                      icon: <UserRoundX />,
+                      onSelect: toggleCollaborative,
+                    }
+                  : {
+                      label: 'Let friends add songs',
+                      icon: <UserRoundPlus />,
+                      onSelect: toggleCollaborative,
+                    },
+              ]
+            : []),
           { label: 'Duplicate', icon: <CopyPlus />, onSelect: duplicate },
           { label: 'Delete', icon: <Trash2 />, danger: true, onSelect: () => setDialog('delete') },
         ]}

@@ -3,18 +3,17 @@ import { Button } from '@/components/Button';
 import { Modal } from '@/components/Modal';
 import { useAuth } from '@/features/auth/useAuth';
 import { filterSongs } from '@/features/library/sortSongs';
-import type { Playlist } from '@/types/playlist';
 import type { Song } from '@/types/song';
-import { useAddToPlaylist } from './useAddToPlaylist';
+import { useAddToPlaylist, type AddTarget } from './useAddToPlaylist';
 
 interface AddSongsDialogProps {
-  playlist: Playlist;
-  /** The user's library (not deleted songs). */
+  playlist: AddTarget;
+  /** Songs to pick from: the user's library, plus friends' public songs for a friend's playlist. */
   library: Song[];
   onClose: () => void;
 }
 
-/** Pick library songs to add to this playlist. Songs already in it are not listed. */
+/** Pick songs to add to this playlist. Songs already in it are not listed. */
 export function AddSongsDialog({ playlist, library, onClose }: AddSongsDialogProps) {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
@@ -73,14 +72,14 @@ export function AddSongsDialog({ playlist, library, onClose }: AddSongsDialogPro
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Find songs in your library"
+          placeholder="Find songs"
           className="h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent"
         />
       </label>
       {candidates.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted">
-          {library.length === inPlaylist.size
-            ? 'Every song in your library is already here.'
+          {library.every((s) => inPlaylist.has(s.id))
+            ? 'All your songs are already here.'
             : 'No songs match.'}
         </p>
       ) : (

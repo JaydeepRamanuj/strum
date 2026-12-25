@@ -12,7 +12,7 @@ export function BottomTabBar() {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid h-tabbar grid-cols-4">
+      <ul className="grid h-tabbar grid-cols-5">
         {MOBILE_ITEMS.map(({ to, label, icon: Icon }) => (
           <li key={to}>
             <NavLink

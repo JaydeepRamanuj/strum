@@ -27,11 +27,45 @@ vi.mock('@/features/discover/publicPlaylistApi', () => ({
   },
 }));
 
-// Top songs: no plays yet, and recording one goes nowhere.
+// Pinned playlists: none, so Firebase stays out of this test.
+vi.mock('@/features/discover/pinApi', () => ({
+  setPinned: () => Promise.resolve(),
+  subscribePinnedIds: (_uid: string, onNext: (ids: []) => void) => {
+    onNext([]);
+    return () => undefined;
+  },
+}));
+
+// Rooms: none yet, and the clock is never compared with a server.
+vi.mock('@/features/rooms/clockApi', () => ({
+  writeClock: () => Promise.reject(new Error('offline')),
+}));
+vi.mock('@/features/rooms/roomApi', () => ({
+  subscribeRooms: (onNext: (rooms: []) => void) => {
+    onNext([]);
+    return () => undefined;
+  },
+  subscribeRoom: (_id: string, onNext: (room: null) => void) => {
+    onNext(null);
+    return () => undefined;
+  },
+  subscribeRequests: () => () => undefined,
+  subscribeListeners: () => () => undefined,
+}));
+
+// Play stats: no plays yet, and recording one goes nowhere.
 vi.mock('@/features/stats/playStatsApi', () => ({
-  TOP_FETCH: 25,
   recordPlay: () => Promise.resolve(),
-  subscribePlayStats: (_uid: string, onNext: (stats: []) => void) => {
+  subscribePlayStats: (_uid: string, _by: string, onNext: (stats: []) => void) => {
+    onNext([]);
+    return () => undefined;
+  },
+}));
+
+// Trending: nobody played anything this week.
+vi.mock('@/features/stats/trendingApi', () => ({
+  recordTrendingPlay: () => Promise.resolve(),
+  subscribeTrending: (onNext: (days: []) => void) => {
     onNext([]);
     return () => undefined;
   },
@@ -65,6 +99,8 @@ vi.mock('@/features/playlists/playlistApi', () => ({
         folderId: null,
         songIds: [],
         isPublic: false,
+        collaborative: false,
+        addedBy: {},
         createdAt: null,
         updatedAt: null,
       },
@@ -83,6 +119,9 @@ vi.mock('@/features/playlists/playlistApi', () => ({
   applyPublishPlan: () => Promise.resolve(),
   publishPlaylist: () => Promise.resolve(),
   unpublishPlaylist: () => Promise.resolve(),
+  setCollaborative: () => Promise.resolve(),
+  contributeSongs: () => Promise.resolve(),
+  removeContribution: () => Promise.resolve(),
 }));
 
 vi.mock('@/features/folders/folderApi', () => ({
@@ -131,7 +170,9 @@ describe('app shell (signed in)', () => {
     ['/upload', 'Upload'],
     ['/search', 'Search'],
     ['/discover', 'Discover'],
-    ['/top', 'Top songs'],
+    ['/rooms', 'Rooms'],
+    ['/trending', 'Trending'],
+    ['/top', 'Trending'],
     ['/playlist/p1', 'Road trip'],
     ['/folder/f1', 'Workout'],
     ['/now-playing', 'Nothing playing'],
@@ -167,6 +208,13 @@ describe('app shell (signed in)', () => {
     ).toBeInTheDocument();
   });
 
+  it('says so when a room is gone', async () => {
+    renderAt('/rooms/nope');
+    expect(
+      await screen.findByRole('heading', { name: "This room doesn't exist any more" }),
+    ).toBeInTheDocument();
+  });
+
   it('says so when an artist has no public songs', async () => {
     renderAt('/discover/artist/nobody');
     expect(
@@ -197,6 +245,14 @@ describe('app shell (signed in)', () => {
   it('sends the old /downloads address to the Library view', async () => {
     renderAt('/downloads');
     expect(await screen.findByRole('heading', { name: 'No downloads yet' })).toBeInTheDocument();
+  });
+
+  it('sends the old /top address to the My top songs tab', async () => {
+    renderAt('/top');
+    expect(await screen.findByRole('tab', { name: 'My top songs' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   it('sends a signed-in user away from /login', () => {

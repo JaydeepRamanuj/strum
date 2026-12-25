@@ -45,6 +45,11 @@ export interface PlayerState {
   repeat: RepeatMode;
   source: PlaySource | null;
   queueOpen: boolean;
+  /**
+   * Set while listening in a room (features/rooms). The room decides what plays, so skipping,
+   * seeking, shuffle, repeat and queue changes do nothing. Playing anything else leaves the room.
+   */
+  roomId: string | null;
 
   playList: (songs: Song[], startIndex: number, source: PlaySource) => void;
   play: () => void;
@@ -69,6 +74,15 @@ export interface PlayerState {
 
   /** Puts a saved queue back in place, paused at the saved position. */
   restore: (snapshot: QueueSnapshot) => void;
+
+  /** Plays a room's songs (the current one first) from where the room is. */
+  enterRoom: (room: { id: string; name: string }, songs: Song[], positionSec: number) => void;
+  /** Changes what comes after the current song to match the room. The current song plays on. */
+  setRoomUpcoming: (songs: Song[]) => void;
+  /** Moves within the current song to catch up with the room. */
+  seekInRoom: (sec: number) => void;
+  /** Stops the room's music and puts the user's own queue back, paused (null: an empty player). */
+  exitRoom: (own: QueueSnapshot | null) => void;
 }
 
 // ---- internals (module scope so engine callbacks can reach the store) -----------------
@@ -546,6 +560,21 @@ function handleEngineEvent(e: EngineEvent): void {
   }
 }
 
+/** True (after telling the user why) when a room is playing and the queue can't be changed. */
+function queueIsLocked(): boolean {
+  if (get().roomId === null) return false;
+  toast.info("You're listening in a room. Leave it to change your own queue.");
+  return true;
+}
+
+function seekTo(sec: number): void {
+  const d = get().durationSec;
+  const target = Math.min(Math.max(0, sec), d > 0 ? d : Number.POSITIVE_INFINITY);
+  queueEnded = false;
+  audioEngine.seek(target);
+  set({ positionSec: target });
+}
+
 const REPEAT_CYCLE: Record<RepeatMode, RepeatMode> = { off: 'all', all: 'one', one: 'off' };
 
 // ---- store ----------------------------------------------------------------------------
@@ -565,6 +594,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   repeat: 'off',
   source: null,
   queueOpen: false,
+  roomId: null,
 
   playList: (songs, startIndex, source) => {
     if (songs.length === 0) return;
@@ -576,6 +606,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
       originalQueue: [...songs],
       index: s.shuffle ? 0 : start,
       source,
+      roomId: null,
     });
     loadCurrent(0, true);
   },
@@ -584,6 +615,8 @@ export const usePlayerStore = create<PlayerState>(() => ({
     const cur = currentSong();
     if (!cur) return;
     const s = get();
+    // The room's queue has run out: the room closes, it doesn't start over.
+    if (queueEnded && s.roomId !== null) return;
     if (queueEnded && s.repeat !== 'one') {
       // Start over, or carry on if songs were added since the queue ended.
       goTo(nextIndex(s.index, s.queue.length, s.repeat) ?? 0);
@@ -625,6 +658,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   },
 
   next: () => {
+    if (get().roomId !== null) return;
     const n = nextFor(true);
     if (n === null) {
       cancelRecovery();
@@ -637,20 +671,18 @@ export const usePlayerStore = create<PlayerState>(() => ({
 
   prev: () => {
     const s = get();
+    if (s.roomId !== null) return;
     const target = prevTarget(s.positionSec, s.index);
     if (target.action === 'restart') get().seek(0);
     else goTo(target.index);
   },
 
   seek: (sec) => {
-    const d = get().durationSec;
-    const target = Math.min(Math.max(0, sec), d > 0 ? d : Number.POSITIVE_INFINITY);
-    queueEnded = false;
-    audioEngine.seek(target);
-    set({ positionSec: target });
+    if (get().roomId === null) seekTo(sec);
   },
 
   playNext: (song) => {
+    if (queueIsLocked()) return;
     const s = get();
     if (s.queue.length === 0) {
       get().playList([song], 0, LIBRARY_SOURCE);
@@ -666,6 +698,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   },
 
   addToQueue: (song) => {
+    if (queueIsLocked()) return;
     const s = get();
     if (s.queue.length === 0) {
       get().playList([song], 0, LIBRARY_SOURCE);
@@ -675,6 +708,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   },
 
   removeFromQueue: (i) => {
+    if (queueIsLocked()) return;
     const s = get();
     if (i <= s.index || i >= s.queue.length) return;
     const song = s.queue[i];
@@ -685,6 +719,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   },
 
   moveInQueue: (from, to) => {
+    if (queueIsLocked()) return;
     const s = get();
     if (from <= s.index || from >= s.queue.length) return;
     const target = Math.min(Math.max(to, s.index + 1), s.queue.length - 1);
@@ -695,6 +730,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   },
 
   clearQueue: () => {
+    if (queueIsLocked()) return;
     const s = get();
     const cur = currentSong(s);
     if (!cur) return;
@@ -707,6 +743,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
 
   toggleShuffle: () => {
     const s = get();
+    if (s.roomId !== null) return;
     const cur = currentSong(s);
     if (!s.shuffle) {
       set({
@@ -720,7 +757,9 @@ export const usePlayerStore = create<PlayerState>(() => ({
     set({ shuffle: false, queue: [...s.originalQueue], index: oi });
   },
 
-  cycleRepeat: () => set({ repeat: REPEAT_CYCLE[get().repeat] }),
+  cycleRepeat: () => {
+    if (get().roomId === null) set({ repeat: REPEAT_CYCLE[get().repeat] });
+  },
 
   setVolume: (volume) => {
     const clamped = Math.min(1, Math.max(0, volume));
@@ -753,6 +792,47 @@ export const usePlayerStore = create<PlayerState>(() => ({
     });
     // Paused: the user decides when to resume.
     loadCurrent(snapshot.positionSec, false);
+  },
+
+  enterRoom: (room, songs, positionSec) => {
+    if (songs.length === 0) return;
+    set({
+      queue: [...songs],
+      originalQueue: [...songs],
+      index: 0,
+      shuffle: false,
+      repeat: 'off',
+      source: { type: 'room', id: room.id, name: room.name },
+      roomId: room.id,
+    });
+    // The next song isn't the user's pick, so a slow connection gets the same patience as a queue.
+    loadCurrent(positionSec, true, 'auto');
+  },
+
+  setRoomUpcoming: (songs) => {
+    const s = get();
+    const cur = currentSong(s);
+    if (s.roomId === null || !cur) return;
+    const queue = [cur, ...songs];
+    set({ queue, originalQueue: [...queue], index: 0 });
+  },
+
+  seekInRoom: (sec) => {
+    if (get().roomId !== null) seekTo(sec);
+  },
+
+  exitRoom: (own) => {
+    if (get().roomId === null) return;
+    cancelRecovery();
+    loadToken++;
+    queueEnded = false;
+    audioEngine.pause();
+    set({ roomId: null, isPlaying: false, isBuffering: false, needsTap: false });
+    if (own && own.songs.length > 0) {
+      get().restore(own);
+      return;
+    }
+    set({ queue: [], originalQueue: [], index: 0, source: null, positionSec: 0, durationSec: 0 });
   },
 }));
 

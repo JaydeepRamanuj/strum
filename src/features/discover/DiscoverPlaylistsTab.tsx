@@ -1,11 +1,11 @@
 import { ListMusic, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { NavLink } from 'react-router-dom';
 import { EmptyState } from '@/components/EmptyState';
 import { Spinner } from '@/components/Spinner';
 import { useAuth } from '@/features/auth/useAuth';
-import { PlaylistCover } from '@/features/playlists/PlaylistCover';
+import { DiscoverPlaylistCard } from './DiscoverPlaylistCard';
 import { discoverPlaylists } from './publicPlaylists';
+import { usePins } from './usePins';
 import { usePublicPlaylists } from './usePublicPlaylists';
 import { usePublicSongs } from './usePublicSongs';
 
@@ -18,6 +18,7 @@ export function DiscoverPlaylistsTab() {
   const uid = user?.uid ?? null;
   const { playlists, loading: playlistsLoading, error } = usePublicPlaylists();
   const { songs, loading: songsLoading } = usePublicSongs();
+  const { pinnedIds, togglePin } = usePins();
   const [query, setQuery] = useState('');
 
   const visible = useMemo(
@@ -75,24 +76,14 @@ export function DiscoverPlaylistsTab() {
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {visible.map(({ playlist, songs: playable }) => (
-            <li key={playlist.id}>
-              <NavLink
-                to={`/discover/playlist/${playlist.id}`}
-                className="block rounded-xl p-2 transition-colors hover:bg-surface-2"
-              >
-                <PlaylistCover
-                  coverUrl={playlist.coverUrl}
-                  songs={playable}
-                  seed={playlist.id}
-                  className="w-full"
-                />
-                <p className="mt-2 truncate text-sm font-medium">{playlist.name}</p>
-                <p className="truncate text-xs text-muted">
-                  {playlist.ownerUid === uid ? 'You' : playlist.ownerName} · {playable.length}{' '}
-                  {playable.length === 1 ? 'song' : 'songs'}
-                </p>
-              </NavLink>
+          {visible.map((item) => (
+            <li key={item.playlist.id}>
+              <DiscoverPlaylistCard
+                item={item}
+                mine={item.playlist.ownerUid === uid}
+                pinned={pinnedIds.includes(item.playlist.id)}
+                onTogglePin={() => togglePin(item.playlist)}
+              />
             </li>
           ))}
         </ul>

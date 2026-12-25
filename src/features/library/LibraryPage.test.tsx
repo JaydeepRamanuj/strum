@@ -63,6 +63,22 @@ vi.mock('@/features/discover/publicSongApi', () => ({
   },
 }));
 
+// Pinned playlists: none, so Firebase stays out of this test.
+vi.mock('@/features/discover/pinApi', () => ({
+  setPinned: () => Promise.resolve(),
+  subscribePinnedIds: (_uid: string, onNext: (ids: []) => void) => {
+    onNext([]);
+    return () => undefined;
+  },
+}));
+
+vi.mock('@/features/discover/publicPlaylistApi', () => ({
+  subscribePublicPlaylists: (onNext: (playlists: []) => void) => {
+    onNext([]);
+    return () => undefined;
+  },
+}));
+
 // Keeps Firebase out of the test; the page only needs the live list and the delete call.
 vi.mock('./songApi', () => ({
   subscribeSongs: (_uid: string, _deleted: boolean, onNext: (songs: Song[]) => void) => {
