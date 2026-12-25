@@ -17,13 +17,14 @@ import { usePlayerStore } from './playerStore';
 
 /**
  * Current song plus "Next up". Mobile: bottom sheet. Desktop: right-hand panel.
- * Only songs after the current one can be reordered or removed.
+ * Only songs after the current one can be reordered or removed, and none while in a room.
  */
 export function QueuePanel() {
   const open = usePlayerStore((s) => s.queueOpen);
   const queue = usePlayerStore((s) => s.queue);
   const index = usePlayerStore((s) => s.index);
   const source = usePlayerStore((s) => s.source);
+  const inRoom = usePlayerStore((s) => s.roomId !== null);
   const { setQueueOpen, moveInQueue, removeFromQueue, clearQueue } = usePlayerStore.getState();
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -92,7 +93,7 @@ export function QueuePanel() {
           <section>
             <div className="flex items-center justify-between px-2 pb-1">
               <h3 className="text-xs font-semibold tracking-wider text-muted uppercase">Next up</h3>
-              {upcoming.length > 0 && (
+              {upcoming.length > 0 && !inRoom && (
                 <Button variant="ghost" className="h-7 px-2 text-xs" onClick={clearQueue}>
                   Clear
                 </Button>
@@ -116,6 +117,7 @@ export function QueuePanel() {
                         key={r.id}
                         id={r.id}
                         song={r.song}
+                        readOnly={inRoom}
                         onRemove={() => removeFromQueue(r.at)}
                       />
                     ))}

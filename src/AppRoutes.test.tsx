@@ -36,6 +36,23 @@ vi.mock('@/features/discover/pinApi', () => ({
   },
 }));
 
+// Rooms: none yet, and the clock is never compared with a server.
+vi.mock('@/features/rooms/clockApi', () => ({
+  writeClock: () => Promise.reject(new Error('offline')),
+}));
+vi.mock('@/features/rooms/roomApi', () => ({
+  subscribeRooms: (onNext: (rooms: []) => void) => {
+    onNext([]);
+    return () => undefined;
+  },
+  subscribeRoom: (_id: string, onNext: (room: null) => void) => {
+    onNext(null);
+    return () => undefined;
+  },
+  subscribeRequests: () => () => undefined,
+  subscribeListeners: () => () => undefined,
+}));
+
 // Play stats: no plays yet, and recording one goes nowhere.
 vi.mock('@/features/stats/playStatsApi', () => ({
   recordPlay: () => Promise.resolve(),
@@ -153,6 +170,7 @@ describe('app shell (signed in)', () => {
     ['/upload', 'Upload'],
     ['/search', 'Search'],
     ['/discover', 'Discover'],
+    ['/rooms', 'Rooms'],
     ['/trending', 'Trending'],
     ['/top', 'Trending'],
     ['/playlist/p1', 'Road trip'],
@@ -187,6 +205,13 @@ describe('app shell (signed in)', () => {
     renderAt('/discover/playlist/nope');
     expect(
       await screen.findByRole('heading', { name: "This playlist isn't shared any more" }),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when a room is gone', async () => {
+    renderAt('/rooms/nope');
+    expect(
+      await screen.findByRole('heading', { name: "This room doesn't exist any more" }),
     ).toBeInTheDocument();
   });
 

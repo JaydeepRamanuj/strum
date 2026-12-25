@@ -1,4 +1,4 @@
-import { Compass, House, Library, Search, TrendingUp, type LucideIcon } from 'lucide-react';
+import { Compass, House, Library, Radio, Search, TrendingUp, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -13,6 +13,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Home', icon: House },
   { to: '/search', label: 'Search', icon: Search },
   { to: '/discover', label: 'Discover', icon: Compass },
+  { to: '/rooms', label: 'Rooms', icon: Radio },
   { to: '/library', label: 'Library', icon: Library },
   { to: '/trending', label: 'Trending', icon: TrendingUp, desktopOnly: true },
 ];

@@ -125,7 +125,36 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Includes `lastQueue` and `pinnedPlaylists`, which only this user reads.
+    // Rooms (docs/phase-13-rooms.md): one per person, the id is the owner's uid. Friends can read it;
+    // only the owner changes it, including what is playing.
+    match /rooms/{roomId} {
+      allow read: if isFriend();
+      allow create, update: if isMe(roomId) && validRoom(roomId, request.resource.data);
+      allow delete: if isMe(roomId);
+
+      // Songs listeners ask for. The id is the asker's uid and a slot (0-2), and an existing request
+      // can't be overwritten, so nobody can have more than three waiting. The owner deletes a
+      // request when accepting or declining it; the asker can take it back.
+      match /requests/{requestId} {
+        allow read: if isFriend();
+        allow create: if isFriend() && validRequest(requestId, request.resource.data);
+        allow update: if false;
+        allow delete: if isFriend()
+          && (request.auth.uid == roomId || resource.data.uid == request.auth.uid);
+      }
+
+      // Who is listening. Each person refreshes their own entry.
+      match /listeners/{uid} {
+        allow read: if isFriend();
+        allow create, update: if isMe(uid)
+          && request.resource.data.keys().hasOnly(['name', 'seenAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 100
+          && request.resource.data.seenAt == request.time;
+        allow delete: if isMe(uid);
+      }
+    }
+
+    // Includes `lastQueue`, `pinnedPlaylists` and `clockAt`, which only this user reads.
     match /users/{uid} {
       allow read, write: if isMe(uid);
 
@@ -283,6 +312,28 @@ service cloud.firestore {
       return d.count is int && d.count >= 1
         && d.lastPlayedAt is timestamp
         && d.keys().hasOnly(['count', 'lastPlayedAt']);
+    }
+    function validRoom(roomId, d) {
+      return d.ownerUid == roomId
+        && d.ownerName is string && d.ownerName.size() > 0 && d.ownerName.size() <= 100
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.genre is string && d.genre.size() <= 40
+        && (d.description == null || (d.description is string && d.description.size() <= 300))
+        && d.activeTimes is string && d.activeTimes.size() <= 100
+        && d.songs is list && d.songs.size() <= 100
+        && (d.startedAtMs == null || d.startedAtMs is number)
+        && d.closing is bool;
+    }
+    function validRequest(requestId, d) {
+      return d.keys().hasOnly(['uid', 'name', 'song', 'createdAt'])
+        && d.uid == request.auth.uid
+        && requestId in [d.uid + '_0', d.uid + '_1', d.uid + '_2']
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.createdAt == request.time
+        && d.song is map
+        && d.song.id is string
+        && d.song.title is string && d.song.title.size() <= 200
+        && exists(/databases/$(database)/documents/publicSongs/$(d.song.id));
     }
     function dayId(t) {
       return string(t.year()) + '-' + string(t.month()) + '-' + string(t.day());

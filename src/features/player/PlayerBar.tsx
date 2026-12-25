@@ -12,6 +12,8 @@ export function PlayerBar() {
   const volume = usePlayerStore((s) => s.volume);
   const muted = usePlayerStore((s) => s.muted);
   const queueOpen = usePlayerStore((s) => s.queueOpen);
+  const roomName = usePlayerStore((s) => (s.roomId !== null ? s.source?.name : undefined));
+  const songLine = song && [song.artist, roomName].filter(Boolean).join(' · ');
   const { setVolume, toggleMute, setQueueOpen } = usePlayerStore.getState();
 
   return (
@@ -21,7 +23,7 @@ export function PlayerBar() {
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{song?.title ?? 'Nothing playing'}</p>
           <p className="truncate text-xs text-muted">
-            {needsTap ? 'Press play to start' : (song?.artist ?? 'Pick a song from your library')}
+            {needsTap ? 'Press play to start' : (songLine ?? 'Pick a song from your library')}
           </p>
         </div>
       </div>

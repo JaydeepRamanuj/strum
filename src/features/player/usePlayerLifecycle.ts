@@ -60,7 +60,8 @@ async function restoreQueue(uid: string, library: Song[]): Promise<void> {
 
 function saveNow(uid: string): void {
   const s = usePlayerStore.getState();
-  if (s.queue.length === 0) return;
+  // A room's queue isn't the user's: keep their own as it was before they joined.
+  if (s.queue.length === 0 || s.roomId !== null) return;
 
   const key = `${s.index}|${Math.round(s.positionSec)}|${s.queue.length}|${s.queue[s.index]?.id}`;
   saveLocalQueue({ songs: s.queue, index: s.index, positionSec: s.positionSec, source: s.source });

@@ -35,6 +35,7 @@ Playlists can be made public too (see [phase-8-public-playlists-discover.md](pha
 | [phase-10-continuous-stream.md](phase-10-continuous-stream.md) | No gap between songs (one continuous stream); app version in Settings |
 | [phase-11-trending-and-pins.md](phase-11-trending-and-pins.md) | Trending (everyone's plays), Recently played, pinned playlists |
 | [phase-12-collaborative-playlists.md](phase-12-collaborative-playlists.md) | Friends can add songs to a public playlist |
+| [phase-13-rooms.md](phase-13-rooms.md) | Rooms: listen together, with requests |
 
 Phases are sequential; each one ends with a working, testable app.
 
@@ -103,6 +104,7 @@ users/{uid}
   photoURL: string | null
   createdAt: timestamp
   lastQueue?: { songIds: string[], index: number, positionSec: number }   ← resume playback
+  clockAt?: timestamp                 ← written to compare the device's clock with the server's (rooms)
   pinnedPlaylists?: string[]          ← ids of friends' publicPlaylists pinned to the sidebar, in pin order
 
 users/{uid}/songs/{songId}
@@ -163,6 +165,21 @@ trendingDays/{Y-M-D}                  ← everyone's plays of public songs that 
   lastSongId: string                  ← the song the last write added to (the rules check it)
   updatedAt: timestamp
 
+rooms/{ownerUid}                      ← one per person; the id is the owner's uid
+  ownerUid, ownerName: string
+  name: string, genre: string, description: string | null
+  activeTimes: string                 ← e.g. "Fri–Sun, 10 pm–1 am"; information only
+  songs: RoomSong[]                   ← current song first, then up next (≤ 100); copies, see src/types/room.ts
+  startedAtMs: number | null          ← server time at which songs[0] started; null = not started
+  closing: boolean                    ← stopped: only the current song is left
+  createdAt, updatedAt: timestamp
+
+rooms/{ownerUid}/requests/{uid}_{0-2} ← songs listeners asked for, at most three each
+  uid, name: string, song: RoomSong, createdAt: timestamp
+
+rooms/{ownerUid}/listeners/{uid}      ← refreshed every 90 s while listening
+  name: string, seenAt: timestamp
+
 users/{uid}/folders/{folderId}
   name: string
   parentId: string | null             ← allows nested folders
@@ -183,6 +200,8 @@ users/{uid}/folders/{folderId}
 **Trending.** A counted play of a *public* song also adds 1 to that song in `trendingDays/{today}`. The Trending page adds up the last 7 days (7 documents) and shows the 20 most played songs that are still public. Only totals are stored, never who played a song. The rules allow exactly +1, for a public song, on today's or yesterday's document. See [phase-11-trending-and-pins.md](phase-11-trending-and-pins.md).
 
 **Collaborative playlists.** The owner of a public playlist can let friends add songs. A friend then writes the owner's private playlist and the public copy in one batch; the rules only let them add one public song at a time under their own uid, or remove one they added. See [phase-12-collaborative-playlists.md](phase-12-collaborative-playlists.md).
+
+**Rooms.** A room stores its queue and the server time at which the first song started. Every app works out the current song and position from that, so listeners stay together without the owner's app sending anything, and the queue plays on if the owner closes it. Only the owner can change the room; listeners send requests. When the owner stops a room, only the current song is left in the queue; when that ends, the room is closed. See [phase-13-rooms.md](phase-13-rooms.md).
 
 **Pinned playlists.** Pinning a friend's public playlist adds its id to `users/{uid}.pinnedPlaylists`. It is a link, not a copy, so it follows the owner's changes and is hidden while the playlist isn't shared.
 
@@ -232,6 +251,7 @@ strum/
 │  │  ├─ discover/             ← public songs: Discover page, publicSongs reader, helpers
 │  │  ├─ pwa/                  ← install prompt, update toast, offline banner
 │  │  ├─ offline/              ← downloads: audio cache, downloads store, Downloads page, offline prompt
+│  │  ├─ rooms/                ← listening rooms: timeline, session (follows a room), list and room page
 │  │  ├─ settings/             ← account and storage, deleted files; admin duplicate check
 │  │  ├─ stats/                ← play counting and the Trending page (everyone, my top songs, recently played)
 │  │  └─ search/
