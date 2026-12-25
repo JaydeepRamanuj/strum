@@ -5,6 +5,7 @@ import { InvitesSection } from '@/features/invites/InvitesSection';
 import { useIsAdmin } from '@/features/invites/useIsAdmin';
 import { AboutSection } from './AboutSection';
 import { AccountSection } from './AccountSection';
+import { AppearanceSection } from './AppearanceSection';
 import { DuplicateIndexSection } from './DuplicateIndexSection';
 import { DeletedFilesSection } from './DeletedFilesSection';
 
@@ -16,8 +17,9 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" />
-      <div className="space-y-10 px-4 pb-8 md:px-8">
+      <div className="pb-8">
         <AccountSection />
+        <AppearanceSection />
         {isAdmin && adminEmail && (
           <>
             <InvitesSection adminEmail={adminEmail} />

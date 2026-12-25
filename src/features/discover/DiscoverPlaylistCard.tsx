@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { Pin } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
+import { cardButtonClass } from '@/components/cardGrid';
 import { IconButton } from '@/components/IconButton';
 import { PlaylistCover } from '@/features/playlists/PlaylistCover';
 import type { DiscoverPlaylist } from './publicPlaylists';
@@ -21,31 +22,29 @@ export function DiscoverPlaylistCard({
   onTogglePin,
 }: DiscoverPlaylistCardProps) {
   return (
-    <div className="relative">
-      <NavLink
-        to={`/discover/playlist/${playlist.id}`}
-        className="block rounded-xl p-2 transition-colors hover:bg-surface-2"
-      >
+    <div className="group/card relative">
+      <NavLink to={`/discover/playlist/${playlist.id}`} className="block">
         <PlaylistCover
           coverUrl={playlist.coverUrl}
           songs={songs}
           seed={playlist.id}
           className="w-full"
         />
-        <p className="mt-2 truncate text-sm font-medium">{playlist.name}</p>
+        <p className="mt-2 truncate font-medium underline-offset-3 group-hover/card:underline">
+          {playlist.name}
+        </p>
         <p className="truncate text-xs text-muted">
-          {mine ? 'You' : playlist.ownerName} · {songs.length}{' '}
+          {mine ? 'You' : playlist.ownerName}, {songs.length}{' '}
           {songs.length === 1 ? 'song' : 'songs'}
         </p>
       </NavLink>
       {!mine && (
         <IconButton
           label={`${pinned ? 'Unpin' : 'Pin'} ${playlist.name}`}
-          // Filled while pinned. The colour is on the icon: the button sets its own muted colour.
-          icon={
-            <Pin className={clsx('size-5', pinned ? 'fill-current text-accent' : 'text-white')} />
-          }
-          className="absolute top-3 right-3 bg-black/50 hover:bg-black/70"
+          // Filled, and always shown, while pinned.
+          icon={<Pin className={clsx('size-4', pinned && 'fill-current text-accent')} />}
+          size="sm"
+          className={clsx(cardButtonClass, pinned && 'opacity-100!')}
           onClick={onTogglePin}
         />
       )}

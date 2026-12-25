@@ -93,7 +93,7 @@ export function RoomHost() {
       title={`“${ended.name}” is closed`}
       footer={<Button onClick={dismissEnded}>OK</Button>}
     >
-      <p className="text-sm text-muted">
+      <p className="text-muted">
         {why}
         {hasOwnQueue && ' Your own queue is back where you left it.'}
       </p>

@@ -9,6 +9,8 @@ export interface TrendingState {
   trending: TrendingSong<PublicSong>[];
   loading: boolean;
   error: Error | null;
+  /** How often everyone played a public song in the last 7 days. */
+  playsOf: (songId: string) => number;
 }
 
 /** The public songs everyone played most in the last 7 days. */
@@ -28,12 +30,11 @@ export function useTrending(): TrendingState {
     );
   }, [uid]);
 
-  const trending = useMemo(
-    () => resolveTrending(sumTrendingDays(data?.days ?? []), songs),
-    [data, songs],
-  );
+  const plays = useMemo(() => sumTrendingDays(data?.days ?? []), [data]);
+  const trending = useMemo(() => resolveTrending(plays, songs), [plays, songs]);
   return {
     trending,
+    playsOf: (songId) => plays.find((p) => p.songId === songId)?.count ?? 0,
     error: data?.error ?? songsError,
     loading: (data === null && !!uid) || songsLoading,
   };

@@ -40,8 +40,8 @@ export default defineConfig({
         display: 'standalone',
         start_url: '/',
         scope: '/',
-        theme_color: '#09090b',
-        background_color: '#09090b',
+        theme_color: '#15181a',
+        background_color: '#15181a',
         categories: ['music'],
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -1,5 +1,6 @@
 import { ListMusic } from 'lucide-react';
 import { useMemo } from 'react';
+import { cardGridClass } from '@/components/cardGrid';
 import { EmptyState } from '@/components/EmptyState';
 import { Spinner } from '@/components/Spinner';
 import { PlaylistCard } from '@/features/playlists/PlaylistCard';
@@ -15,7 +16,7 @@ interface FolderContentsProps {
   folderId: string | null;
 }
 
-/** Child folders and playlists of one level, as a grid, with "+ New" on top. */
+/** Child folders and playlists of one level, as a grid. */
 export function FolderContents({ folderId }: FolderContentsProps) {
   const { folders, loading: foldersLoading } = useFolders();
   const { playlists, loading: playlistsLoading } = usePlaylists();
@@ -47,11 +48,7 @@ export function FolderContents({ folderId }: FolderContentsProps) {
   const empty = childFolders.length === 0 && childPlaylists.length === 0;
 
   return (
-    <div className="px-4 pb-6 md:px-8">
-      <div className="mb-4 flex justify-end">
-        <NewItemMenu folderId={folderId} />
-      </div>
-
+    <div className="pb-7">
       {loading && (
         <div className="flex justify-center py-16">
           <Spinner label="Loading" />
@@ -67,11 +64,12 @@ export function FolderContents({ folderId }: FolderContentsProps) {
               ? 'Add playlists or folders here with “New”.'
               : 'Create a playlist, or a folder to group them.'
           }
+          action={<NewItemMenu folderId={folderId} />}
         />
       )}
 
       {!loading && !empty && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <ul className={cardGridClass}>
           {childFolders.map((folder) => (
             <li key={`f-${folder.id}`}>
               <FolderCard

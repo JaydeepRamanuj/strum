@@ -1,8 +1,10 @@
-import { Copy, Ticket, Trash2 } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Button } from '@/components/Button';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { inputClass, labelClass } from '@/components/fieldStyles';
 import { Select } from '@/components/Select';
+import { SettingsSection } from '@/features/settings/SettingsSection';
 import { toast } from '@/components/toastStore';
 import { friendlyError } from '@/lib/errors';
 import type { Invite } from '@/types/invite';
@@ -10,9 +12,6 @@ import { createInvite, revokeInvite } from './inviteApi';
 import { formatInviteCode } from './inviteCode';
 import { inviteProblem } from './inviteRules';
 import { useInvites } from './useInvitesAndFriends';
-
-const inputClass =
-  'h-10 rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent';
 
 const USES = [1, 5, 10] as const;
 const DAYS = [1, 7, 30] as const;
@@ -81,44 +80,36 @@ export function InvitesSection({ adminEmail }: { adminEmail: string }) {
   };
 
   return (
-    <section aria-labelledby="invites-heading" className="space-y-4">
-      <div>
-        <h2 id="invites-heading" className="flex items-center gap-2 text-lg font-semibold">
-          <Ticket className="size-5 text-accent" aria-hidden />
-          Invites
-        </h2>
-        <p className="mt-1 text-sm text-muted">
-          Create a code and send it to a friend. They enter it on the sign-in screen and get access
-          straight away.
-        </p>
-      </div>
-
-      <form onSubmit={create} className="flex flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-1 basis-48">
-          <span className="mb-1 block text-xs font-medium text-muted">
-            Who is it for? (optional)
-          </span>
+    <SettingsSection
+      title="Invites"
+      description="Create a code and send it to a friend. They enter it on the sign-in screen and get access straight away."
+    >
+      <form onSubmit={create} className="flex flex-wrap items-end gap-2 pb-4">
+        <label className="min-w-0 flex-[1_1_12rem]">
+          <span className={labelClass}>Who is it for? (optional)</span>
           <input
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={100}
             placeholder="e.g. Rahul"
-            className={`${inputClass} w-full`}
+            className={inputClass}
           />
         </label>
-        <div>
-          <span className="mb-1 block text-xs font-medium text-muted">Uses</span>
+        <div className="flex-[1_1_7rem]">
+          <span className={labelClass}>Uses</span>
           <Select
             label="Uses"
+            className="w-full"
             value={maxUses}
             onChange={setMaxUses}
             options={USES.map((n) => ({ value: n, label: n === 1 ? '1 person' : `Up to ${n}` }))}
           />
         </div>
-        <div>
-          <span className="mb-1 block text-xs font-medium text-muted">Valid for</span>
+        <div className="flex-[1_1_6rem]">
+          <span className={labelClass}>Valid for</span>
           <Select
             label="Valid for"
+            className="w-full"
             value={days}
             onChange={setDays}
             options={DAYS.map((d) => ({ value: d, label: d === 1 ? '1 day' : `${d} days` }))}
@@ -130,28 +121,26 @@ export function InvitesSection({ adminEmail }: { adminEmail: string }) {
       </form>
 
       {latest && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-2 p-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-border bg-tint p-4">
           <div>
-            <p className="text-xs font-medium text-muted">New invite code</p>
-            <p className="font-mono text-2xl font-bold tracking-widest">
+            <p className="text-xs text-muted">New invite code</p>
+            <p className="text-2xl font-semibold tracking-wider tabular-nums">
               {formatInviteCode(latest)}
             </p>
           </div>
           <Button variant="secondary" onClick={() => copy(latest)}>
-            <Copy className="size-4" aria-hidden />
+            <Copy aria-hidden />
             Copy
           </Button>
         </div>
       )}
 
-      {error && (
-        <p className="text-sm text-danger">Couldn't load invites. Check your connection.</p>
-      )}
+      {error && <p className="text-danger">Couldn't load invites. Check your connection.</p>}
 
       {sorted.length === 0 ? (
-        <p className="text-sm text-muted">No invites yet.</p>
+        <p className="text-muted">No invites yet.</p>
       ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border">
+        <ul className="border-t border-border">
           {sorted.map((invite) => {
             const active =
               inviteProblem(
@@ -163,28 +152,31 @@ export function InvitesSection({ adminEmail }: { adminEmail: string }) {
                 now,
               ) === null;
             return (
-              <li key={invite.code} className="flex items-center gap-3 px-4 py-3">
+              <li
+                key={invite.code}
+                className="flex min-h-14 items-center gap-2 border-b border-border py-2"
+              >
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono text-sm font-semibold tracking-wider">
+                  <p className="font-medium tracking-wide tabular-nums">
                     {formatInviteCode(invite.code)}
                   </p>
                   <p className="truncate text-xs text-muted">
-                    {invite.note ? `${invite.note} · ` : ''}
+                    {invite.note ? `${invite.note}, ` : ''}
                     {statusOf(invite, now)}
                   </p>
                 </div>
                 {active && (
-                  <Button variant="ghost" className="h-8 px-3" onClick={() => copy(invite.code)}>
+                  <Button variant="secondary" size="sm" onClick={() => copy(invite.code)}>
+                    <Copy aria-hidden />
                     Copy
                   </Button>
                 )}
                 <Button
                   variant="ghost"
-                  className="h-8 px-3 text-danger"
+                  size="sm"
                   aria-label={`Revoke invite ${formatInviteCode(invite.code)}`}
                   onClick={() => setRevoking(invite)}
                 >
-                  <Trash2 className="size-4" aria-hidden />
                   Revoke
                 </Button>
               </li>
@@ -203,6 +195,6 @@ export function InvitesSection({ adminEmail }: { adminEmail: string }) {
           onConfirm={() => revokeInvite(revoking.code)}
         />
       )}
-    </section>
+    </SettingsSection>
   );
 }

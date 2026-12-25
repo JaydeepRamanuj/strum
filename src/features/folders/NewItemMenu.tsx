@@ -1,6 +1,7 @@
 import { FolderPlus, ListPlus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/Button';
+import { IconButton } from '@/components/IconButton';
 import { Menu } from '@/components/Menu';
 import { NamePromptModal } from '@/components/NamePromptModal';
 import { toast } from '@/components/toastStore';
@@ -14,10 +15,12 @@ import { useNavigate } from 'react-router-dom';
 interface NewItemMenuProps {
   /** Where the new item goes: null for the library root. */
   folderId: string | null;
+  /** Only a plus sign, for the sidebar. */
+  compact?: boolean;
 }
 
 /** "+ New" menu: a playlist (opens it when created) or a folder, placed in `folderId`. */
-export function NewItemMenu({ folderId }: NewItemMenuProps) {
+export function NewItemMenu({ folderId, compact = false }: NewItemMenuProps) {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
   const { folders } = useFolders();
@@ -29,12 +32,23 @@ export function NewItemMenu({ folderId }: NewItemMenuProps) {
     <>
       <Menu
         align="end"
-        trigger={({ toggle }) => (
-          <Button variant="secondary" className="h-9 px-4" onClick={toggle} aria-haspopup="menu">
-            <Plus className="size-4" aria-hidden />
-            New
-          </Button>
-        )}
+        trigger={({ toggle }) =>
+          compact ? (
+            <IconButton
+              label="New playlist or folder"
+              icon={<Plus className="size-4" />}
+              size="sm"
+              className="size-7!"
+              onClick={toggle}
+              aria-haspopup="menu"
+            />
+          ) : (
+            <Button variant="secondary" onClick={toggle} aria-haspopup="menu">
+              <Plus aria-hidden />
+              New
+            </Button>
+          )
+        }
         items={[
           { label: 'New playlist', icon: <ListPlus />, onSelect: () => setKind('playlist') },
           {

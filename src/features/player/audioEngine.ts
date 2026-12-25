@@ -12,6 +12,7 @@
 
 import { MseStream, mseSupported, NEXT_RETRY_MS, type StreamEvent } from './mseStream';
 import { revokeIfBlob, type Track } from './trackData';
+import { hasWave, saveWaveFrom } from './waveformStore';
 
 export type { Track } from './trackData';
 
@@ -107,7 +108,15 @@ class AudioEngine {
       return;
     }
     this.fileTrack = source;
-    this.setFileUrl(source.url.startsWith('blob:') ? source.url : null);
+    const local = source.url.startsWith('blob:');
+    this.setFileUrl(local ? source.url : null);
+    // Only from a copy on this device: a streamed song isn't downloaded a second time for its waveform.
+    if (local && source.mp3 && !hasWave(source.id)) {
+      void fetch(source.url)
+        .then((res) => res.blob())
+        .then((blob) => saveWaveFrom(source.id, blob))
+        .catch(() => undefined);
+    }
     el.src = source.url;
     el.load();
   }
@@ -148,6 +157,7 @@ class AudioEngine {
         return res.blob();
       })
       .then((blob) => {
+        if (track.mp3) void saveWaveFrom(track.id, blob).catch(() => undefined);
         const url = URL.createObjectURL(blob);
         if (this.fileNext === entry) entry.url = url;
         else URL.revokeObjectURL(url);

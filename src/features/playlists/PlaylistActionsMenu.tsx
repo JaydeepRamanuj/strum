@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { IconButton } from '@/components/IconButton';
 import { Menu } from '@/components/Menu';
+import { MenuHeader } from '@/components/MenuHeader';
 import { NamePromptModal } from '@/components/NamePromptModal';
 import { toast } from '@/components/toastStore';
 import { useAuth } from '@/features/auth/useAuth';
@@ -36,6 +37,7 @@ import {
   unpublishPlaylist,
 } from './playlistApi';
 import { planIsClean, type PublishPlan } from './publicPlaylistPlan';
+import { PlaylistCover } from './PlaylistCover';
 import { PublishSongsDialog } from './PublishSongsDialog';
 import { usePublishContext } from './usePublishContext';
 import { playPlaylist } from './playPlaylist';
@@ -133,11 +135,26 @@ export function PlaylistActionsMenu({
     <>
       <Menu
         align="end"
+        header={
+          <MenuHeader
+            image={
+              <PlaylistCover
+                coverUrl={playlist.coverUrl}
+                songs={songs()}
+                seed={playlist.id}
+                className="size-9.5"
+              />
+            }
+            title={playlist.name}
+            subtitle={`${playlist.songIds.length} ${playlist.songIds.length === 1 ? 'song' : 'songs'}`}
+          />
+        }
         trigger={({ toggle }) => (
           <IconButton
             label={`More options for ${playlist.name}`}
-            icon={<EllipsisVertical className="size-5" />}
+            icon={<EllipsisVertical className="size-[17px]" />}
             size="sm"
+            aria-haspopup="menu"
             onClick={toggle}
             className={triggerClassName}
           />
@@ -158,7 +175,12 @@ export function PlaylistActionsMenu({
               else void useDownloadsStore.getState().download(list);
             },
           },
-          { label: 'Rename', icon: <Pencil />, onSelect: () => setDialog('rename') },
+          {
+            label: 'Rename',
+            separated: true,
+            icon: <Pencil />,
+            onSelect: () => setDialog('rename'),
+          },
           { label: 'Move to…', icon: <FolderInput />, onSelect: () => setDialog('move') },
           playlist.isPublic
             ? { label: 'Make private', icon: <Lock />, onSelect: makePrivate }

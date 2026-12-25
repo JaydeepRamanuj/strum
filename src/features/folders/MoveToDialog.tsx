@@ -47,7 +47,7 @@ export function MoveToDialog({
 
   return (
     <Modal open onClose={onClose} title={title}>
-      <ul className="max-h-[50dvh] space-y-0.5 overflow-y-auto">
+      <ul className="-mx-2.5 max-h-[52dvh] overflow-y-auto">
         {rows.map((row) => {
           const isCurrent = row.id === currentFolderId;
           const reason = isCurrent ? 'Already here' : (targetError?.(row.id) ?? null);
@@ -58,7 +58,7 @@ export function MoveToDialog({
                 type="button"
                 disabled={busy || reason !== null}
                 onClick={() => move(row.id)}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2 disabled:opacity-50"
+                className="flex min-h-11.5 w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left hover:bg-hover disabled:pointer-events-none disabled:opacity-60"
               >
                 <Icon className="size-4 shrink-0 text-muted" aria-hidden />
                 <span className="min-w-0 flex-1">

@@ -1,87 +1,121 @@
 import { ChevronDown, ListMusic, ListPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Cover } from '@/components/Cover';
+import { textLinkClass } from '@/components/fieldStyles';
 import { IconButton } from '@/components/IconButton';
 import { AddToPlaylistDialog } from '@/features/playlists/AddToPlaylistDialog';
+import { formatDuration } from '@/lib/formatters';
+import { isWideScreen } from '@/lib/mediaQuery';
 import { PlaybackControls } from './PlaybackControls';
-import { QueuePanel } from './QueuePanel';
 import { SeekBar } from './SeekBar';
+import { SongFacts } from './SongFacts';
 import { usePlayerStore } from './playerStore';
+import { useSeek } from './useSeek';
 
-/** Full-screen player (mobile). Desktop uses the player bar and queue panel instead. */
+/** The current song, large. Fills the screen on phones; sits in the page area on wider screens. */
 export function NowPlayingPage() {
   const navigate = useNavigate();
   const song = usePlayerStore((s) => s.queue[s.index] ?? null);
+  const place = usePlayerStore((s) =>
+    s.queue.length > 1 && s.roomId === null ? `, ${s.index + 1} of ${s.queue.length}` : '',
+  );
   const source = usePlayerStore((s) => s.source);
+  const roomId = usePlayerStore((s) => s.roomId);
   const needsTap = usePlayerStore((s) => s.needsTap);
+  const queueOpen = usePlayerStore((s) => s.queueOpen);
   const setQueueOpen = usePlayerStore((s) => s.setQueueOpen);
+  const seek = useSeek();
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
 
-  // This page sits outside the app layout, so it shows the queue sheet itself. Close the sheet
-  // when leaving, or it would pop up over the page underneath.
-  useEffect(() => () => setQueueOpen(false), [setQueueOpen]);
+  // On phones the queue is a sheet over this page. Close it when leaving, or it would stay over the
+  // page underneath.
+  useEffect(
+    () => () => {
+      if (!isWideScreen()) setQueueOpen(false);
+    },
+    [setQueueOpen],
+  );
 
   return (
-    <main className="flex min-h-dvh flex-col gap-6 px-6 pt-[max(env(safe-area-inset-top),1rem)] pb-[max(env(safe-area-inset-bottom),1.5rem)]">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto flex min-h-full max-w-[1100px] flex-col px-5 pt-[max(env(safe-area-inset-top),0.875rem)] pb-[max(env(safe-area-inset-bottom),1.625rem)] md:grid md:grid-cols-2 md:grid-rows-[auto_1fr] md:items-center md:gap-x-11 md:px-10 md:pb-10">
+      <div className="-mx-2 flex items-center justify-between md:col-span-2">
         <IconButton
           label="Close player"
-          icon={<ChevronDown className="size-6" />}
+          size="lg"
+          className="text-fg!"
+          icon={<ChevronDown className="size-5.5" />}
           onClick={() => navigate(-1)}
         />
-        <p className="text-xs font-semibold tracking-wider text-muted uppercase">
-          {source ? `Playing from ${source.name}` : 'Now playing'}
+        <p className="min-w-0 truncate text-xs text-muted">
+          {roomId
+            ? `Live in ${source?.name ?? 'a room'}`
+            : `${source?.name ?? 'Now playing'}${place}`}
         </p>
-        <div className="flex items-center">
-          <IconButton
-            label="Add to playlist"
-            icon={<ListPlus className="size-5" />}
-            disabled={!song}
-            onClick={() => setAddingToPlaylist(true)}
-          />
-          <IconButton
-            label="Show queue"
-            icon={<ListMusic className="size-5" />}
-            onClick={() => setQueueOpen(true)}
-          />
-        </div>
+        <IconButton
+          label={queueOpen ? 'Hide queue' : 'Show queue'}
+          size="lg"
+          className="text-fg!"
+          icon={<ListMusic className="size-5" />}
+          onClick={() => setQueueOpen(!queueOpen)}
+        />
       </div>
 
       <Cover
         src={song?.coverUrl}
         seed={song?.id ?? 'nothing-playing'}
         rounded="md"
-        className="mx-auto w-full max-w-sm"
+        className="mx-auto mt-3 mb-5 w-full max-w-[min(100%,44dvh)] md:max-w-[min(100%,56dvh)]"
       />
 
-      <div className="min-w-0">
-        {song ? (
-          <>
-            <h1 className="truncate text-xl font-bold">{song.title}</h1>
-            <p className="truncate text-sm text-muted">
-              {needsTap
-                ? 'Tap play to start'
-                : [song.artist, song.album].filter(Boolean).join(' · ')}
+      <div className="flex flex-1 flex-col md:block">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="line-clamp-2 text-2xl break-words md:text-[2.125rem]">
+              {song?.title ?? 'Nothing playing'}
+            </h1>
+            <p className="mt-1 truncate text-[0.9375rem] text-muted">
+              {!song
+                ? 'Pick a song from your library'
+                : needsTap
+                  ? 'Tap play to start'
+                  : [song.artist, song.album].filter(Boolean).join(', ')}
             </p>
-          </>
-        ) : (
-          <>
-            <h1 className="text-xl font-bold">Nothing playing</h1>
-            <p className="text-sm text-muted">Pick a song from your library</p>
-          </>
-        )}
-      </div>
+          </div>
+          <IconButton
+            label="Add to playlist"
+            size="lg"
+            className="border border-border text-fg!"
+            icon={<ListPlus className="size-5" />}
+            disabled={!song}
+            onClick={() => setAddingToPlaylist(true)}
+          />
+        </div>
 
-      <div className="mt-auto space-y-6">
-        <SeekBar />
-        <PlaybackControls size="lg" />
+        <SeekBar seek={seek} bars={78} className="mt-4.5 h-16" />
+        <div className="mt-2 flex justify-between text-xs text-muted tabular-nums">
+          <span>{formatDuration(seek.positionSec)}</span>
+          <span>-{formatDuration(Math.max(0, seek.durationSec - seek.positionSec))}</span>
+        </div>
+
+        <div className="my-auto py-4 md:mx-auto md:max-w-95 md:py-5.5">
+          <PlaybackControls size="lg" />
+        </div>
+
+        {roomId && (
+          <p className="pb-3 text-center text-muted">
+            The room picks the music.{' '}
+            <Link to={`/rooms/${roomId}`} className={textLinkClass}>
+              Open the room
+            </Link>
+          </p>
+        )}
+        {song && <SongFacts song={song} />}
       </div>
 
       {addingToPlaylist && song && (
         <AddToPlaylistDialog songIds={[song.id]} onClose={() => setAddingToPlaylist(false)} />
       )}
-      <QueuePanel />
-    </main>
+    </div>
   );
 }

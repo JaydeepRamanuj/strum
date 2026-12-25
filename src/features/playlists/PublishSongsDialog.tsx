@@ -23,8 +23,8 @@ function Titles({ heading, titles }: { heading: string; titles: string[] }) {
   const more = titles.length - SHOWN;
   return (
     <div>
-      <p className="text-sm font-medium">{heading}</p>
-      <ul className="mt-1 list-disc pl-5 text-sm text-muted">
+      <p className="font-medium">{heading}</p>
+      <ul className="mt-1 list-disc pl-5 text-muted">
         {titles.slice(0, SHOWN).map((t, i) => (
           <li key={`${t}-${i}`} className="truncate">
             {t}
@@ -78,7 +78,7 @@ export function PublishSongsDialog({
         </>
       }
     >
-      <p className="mb-3 text-sm text-muted">{reason}</p>
+      <p className="mb-3 text-muted">{reason}</p>
       <div className="space-y-3">
         <Titles
           heading={`${plan.toShare.length} ${plan.toShare.length === 1 ? 'song' : 'songs'} will be made public`}
@@ -89,7 +89,7 @@ export function PublishSongsDialog({
           titles={plan.replaced.map((r) => r.from.title)}
         />
         {plan.dropped.length > 0 && (
-          <p className="text-sm text-muted">
+          <p className="text-muted">
             {plan.dropped.length === 1
               ? '1 song is no longer available and will be removed.'
               : `${plan.dropped.length} songs are no longer available and will be removed.`}

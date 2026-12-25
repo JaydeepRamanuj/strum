@@ -1,32 +1,31 @@
+import clsx from 'clsx';
 import {
-  ArrowLeft,
-  Clock,
   EllipsisVertical,
   Headphones,
+  ListMusic,
   LogOut,
   Pencil,
   Play,
   Plus,
   Radio,
-  SkipForward,
   Square,
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { BackLink } from '@/components/BackLink';
 import { Button } from '@/components/Button';
 import { ConfirmModal } from '@/components/ConfirmModal';
-import { Cover } from '@/components/Cover';
 import { EmptyState } from '@/components/EmptyState';
 import { IconButton } from '@/components/IconButton';
 import { Menu } from '@/components/Menu';
+import { SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { toast } from '@/components/toastStore';
 import { friendlyError } from '@/lib/errors';
-import { formatDuration } from '@/lib/formatters';
 import type { RoomRequest, RoomSession } from '@/types/room';
 import type { Song } from '@/types/song';
-import { LiveBadge } from './LiveBadge';
+import { LiveDot } from './LiveDot';
 import {
   acceptRequest,
   addRequest,
@@ -37,8 +36,8 @@ import {
   updateRoomDetails,
 } from './roomApi';
 import { RoomDetailsDialog } from './RoomDetailsDialog';
-import { RoomQueue } from './RoomQueue';
 import { RoomRequests } from './RoomRequests';
+import { RoomTimeline } from './RoomTimeline';
 import { joinRoom, leaveRoom, useRoomSession } from './roomSession';
 import { activeListeners, freeRequestSlots, MAX_REQUESTS, toRoomSong } from './roomSongs';
 import {
@@ -102,8 +101,6 @@ export function RoomPage() {
 
   const mine = room.ownerUid === me.uid;
   const session = currentSession(room, nowMs);
-  const playing = live ? session.songs[0] : null;
-  const upcoming = live ? session.songs.slice(1) : session.songs;
   const waiting = requests ?? [];
   const myRequests = waiting.filter((r) => r.uid === me.uid);
   const here = activeListeners(listeners ?? [], nowMs);
@@ -181,35 +178,30 @@ export function RoomPage() {
         ? 'Closed. Press Start room when you’re ready.'
         : 'Closed. Add some songs, then start the room.'
       : 'Closed right now';
+  const about = [
+    live
+      ? `Live, hosted by ${mine ? 'you' : room.ownerName}`
+      : mine
+        ? 'Your room'
+        : `By ${room.ownerName}`,
+    room.genre,
+    room.activeTimes && `Usually ${room.activeTimes}`,
+  ].filter(Boolean);
 
   return (
-    <div className="px-4 pt-4 pb-6 md:px-8">
-      <Link to="/rooms" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
-        <ArrowLeft className="size-4" aria-hidden />
-        Rooms
-      </Link>
-
-      <header className="pt-4">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-3xl font-bold break-words">
-              <span className="min-w-0">{room.name}</span>
-              {live && <LiveBadge />}
-            </h1>
-            <p className="mt-1 text-sm text-muted">
-              {[mine ? 'Your room' : `By ${room.ownerName}`, room.genre]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          </div>
-          {mine && (
+    <div className="pb-7">
+      <BackLink
+        to="/rooms"
+        action={
+          mine && (
             <Menu
               align="end"
               trigger={({ toggle }) => (
                 <IconButton
                   label="Room options"
-                  icon={<EllipsisVertical className="size-5" />}
+                  icon={<EllipsisVertical className="size-4.5" />}
                   onClick={toggle}
+                  aria-haspopup="menu"
                 />
               )}
               items={[
@@ -222,31 +214,63 @@ export function RoomPage() {
                 },
               ]}
             />
+          )
+        }
+      >
+        Rooms
+      </BackLink>
+
+      <header className="flex flex-col gap-4 px-4 pt-1.5 pb-1 text-muted md:flex-row md:items-start md:gap-6 md:px-6 md:pt-2 md:pb-1.5">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[2rem] leading-tight break-words text-fg md:text-[2.375rem]">
+            {room.name}
+          </h1>
+          <p className="mt-1.5 flex items-baseline gap-2">
+            {live && <LiveDot />}
+            <span>{about.join('. ')}.</span>
+          </p>
+          {room.description && <p className="mt-2 max-w-[60ch] text-fg">{room.description}</p>}
+          {status && (
+            <p role="status" className="mt-1.5 font-medium text-fg">
+              {status}
+            </p>
+          )}
+          {here.length > 0 && (
+            <section
+              aria-label="Listening"
+              className="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs"
+            >
+              {here.map((l) => (
+                <span
+                  key={l.uid}
+                  role="img"
+                  aria-label={l.uid === me.uid ? 'You' : l.name}
+                  title={l.uid === me.uid ? 'You' : l.name}
+                  className={clsx(
+                    'grid size-8 place-items-center rounded-lg border font-medium',
+                    l.uid === room.ownerUid
+                      ? 'border-transparent bg-accent text-accent-fg'
+                      : 'border-border bg-surface text-fg',
+                  )}
+                >
+                  {l.name.charAt(0).toUpperCase()}
+                </span>
+              ))}
+              <span className="ml-1.5">{here.length} listening</span>
+            </section>
           )}
         </div>
-        {room.activeTimes && (
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
-            <Clock className="size-3.5 shrink-0" aria-hidden />
-            Usually {room.activeTimes}
-          </p>
-        )}
-        {room.description && <p className="mt-2 text-sm text-muted">{room.description}</p>}
-        {status && (
-          <p role="status" className="mt-2 text-sm font-medium">
-            {status}
-          </p>
-        )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-fg">
           {live && !joined && (
             <Button onClick={() => joinRoom(room, me)}>
-              <Headphones className="size-4" aria-hidden />
+              <Headphones aria-hidden />
               {mine ? 'Listen' : 'Join room'}
             </Button>
           )}
           {!live && mine && (
             <Button onClick={() => void start()} disabled={busy}>
-              <Play className="size-4" aria-hidden />
+              <Play className="fill-current" aria-hidden />
               Start room
             </Button>
           )}
@@ -255,128 +279,83 @@ export function RoomPage() {
               onClick={() => setDialog('request')}
               disabled={myRequests.length >= MAX_REQUESTS}
             >
-              <Plus className="size-4" aria-hidden />
+              <Plus aria-hidden />
               Request a song
             </Button>
           )}
           {mine && !session.closing && (
             <Button variant="secondary" onClick={() => setDialog('add')}>
-              <Plus className="size-4" aria-hidden />
+              <Plus aria-hidden />
               Add songs
             </Button>
           )}
           {mine && live && !session.closing && (
             <Button variant="secondary" onClick={() => void stop()}>
-              <Square className="size-4" aria-hidden />
+              <Square aria-hidden />
               Stop room
             </Button>
           )}
           {joined && !mine && (
             <Button variant="secondary" onClick={leaveRoom}>
-              <LogOut className="size-4" aria-hidden />
+              <LogOut aria-hidden />
               Leave
             </Button>
           )}
         </div>
-        {canRequest && myRequests.length >= MAX_REQUESTS && (
-          <p className="mt-2 text-xs text-muted">
-            You have {MAX_REQUESTS} requests waiting. You can ask again once one is answered.
-          </p>
-        )}
       </header>
+      {canRequest && myRequests.length >= MAX_REQUESTS && (
+        <p className="px-4 pt-2 text-xs text-muted md:px-6">
+          You have {MAX_REQUESTS} requests waiting. You can ask again once one is answered.
+        </p>
+      )}
 
-      <div className="mt-6 space-y-6">
-        {playing && at && (
-          <section aria-label="Now playing">
-            <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
-              Now playing
-            </h2>
-            <div className="flex items-center gap-4 rounded-xl bg-surface-2 p-3">
-              <Cover src={playing.coverUrl} seed={playing.id} className="size-16" rounded="md" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{playing.title}</p>
-                <p className="truncate text-sm text-muted">
-                  {[
-                    playing.artist,
-                    playing.requestedBy && `Requested by ${playing.requestedBy.name}`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-                <div className="mt-2 flex items-center gap-2 text-xs text-muted tabular-nums">
-                  <span>{formatDuration(at.positionSec)}</span>
-                  <span className="h-1 flex-1 overflow-hidden rounded-full bg-surface" aria-hidden>
-                    <span
-                      className="block h-full bg-accent"
-                      style={{
-                        width: `${Math.min(100, (at.positionSec / Math.max(1, playing.durationSec)) * 100)}%`,
-                      }}
-                    />
-                  </span>
-                  <span>{formatDuration(playing.durationSec)}</span>
-                </div>
-              </div>
-              {mine && !session.closing && (
-                <IconButton
-                  label="Skip this song"
-                  icon={<SkipForward className="size-5" />}
-                  onClick={() => void change(skipSong)}
-                />
-              )}
-            </div>
-          </section>
-        )}
+      {live && mine && (
+        <RoomRequests
+          requests={waiting}
+          onAccept={session.closing ? undefined : (r) => void accept(r)}
+          onRemove={drop}
+        />
+      )}
 
-        {live && (
-          <RoomRequests
-            title={mine ? 'Requests' : 'Your requests'}
-            requests={mine ? waiting : myRequests}
-            onAccept={mine && !session.closing ? (r) => void accept(r) : undefined}
-            onRemove={drop}
+      {session.songs.length > 0 ? (
+        <section aria-label="Schedule">
+          <SectionHeading
+            action={!live && <span className="text-xs text-muted">Times if you start now</span>}
+          >
+            Schedule
+          </SectionHeading>
+          <RoomTimeline
+            session={session}
+            previous={at && at.index > 0 ? room.songs[at.index - 1] : null}
+            nowMs={nowMs}
+            meUid={me.uid}
+            hostName={mine ? null : room.ownerName}
+            waiting={mine ? [] : myRequests}
+            onTakeBack={drop}
+            onSkip={mine && !session.closing ? () => void change(skipSong) : undefined}
+            onMove={
+              mine && !session.closing
+                ? (songId, overId) => void change((s, now) => moveUpcoming(s, songId, overId, now))
+                : undefined
+            }
+            onRemove={
+              mine && !session.closing
+                ? (songId) => void change((s, now) => removeUpcoming(s, songId, now))
+                : undefined
+            }
           />
-        )}
-
-        {!session.closing && (upcoming.length > 0 || live) && (
-          <section aria-label="Up next">
-            <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
-              Up next
-            </h2>
-            {upcoming.length === 0 ? (
-              <p className="px-2 text-sm text-muted">
-                {mine
-                  ? 'This is the last song. Add more, or the room closes when it ends.'
-                  : 'This is the last song in the queue.'}
-              </p>
-            ) : (
-              <RoomQueue
-                songs={upcoming}
-                onMove={
-                  mine
-                    ? (songId, overId) =>
-                        void change((s, now) => moveUpcoming(s, songId, overId, now))
-                    : undefined
-                }
-                onRemove={
-                  mine
-                    ? (songId) => void change((s, now) => removeUpcoming(s, songId, now))
-                    : undefined
-                }
-              />
-            )}
-          </section>
-        )}
-
-        {here.length > 0 && (
-          <section aria-label="Listening">
-            <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
-              {here.length} listening
-            </h2>
-            <p className="text-sm text-muted">
-              {here.map((l) => (l.uid === me.uid ? 'You' : l.name)).join(', ')}
-            </p>
-          </section>
-        )}
-      </div>
+        </section>
+      ) : (
+        <EmptyState
+          icon={mine ? <ListMusic /> : <Radio />}
+          title={mine ? 'No songs in the room yet' : 'Nothing playing'}
+          description={
+            mine
+              ? 'Queue some songs, and friends can listen along and request more.'
+              : 'This room shows up as live on Home when it opens again.'
+          }
+        />
+      )}
 
       {dialog === 'add' && (
         <SongPickerDialog

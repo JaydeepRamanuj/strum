@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { PageHeader } from '@/components/PageHeader';
+import { SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import type { Room } from '@/types/room';
 import { createRoom } from './roomApi';
@@ -28,7 +29,7 @@ export function RoomsPage() {
 
   const createButton = (
     <Button onClick={() => setCreating(true)}>
-      <Plus className="size-4" aria-hidden />
+      <Plus aria-hidden />
       Create your room
     </Button>
   );
@@ -36,8 +37,8 @@ export function RoomsPage() {
   const section = (title: string, list: Room[]) =>
     list.length > 0 && (
       <section aria-label={title}>
-        <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">{title}</h2>
-        <ul className="grid gap-2 lg:grid-cols-2">
+        <SectionHeading>{title}</SectionHeading>
+        <ul className="border-t border-border">
           {list.map((room) => (
             <li key={room.id}>
               <RoomCard room={room} nowMs={nowMs} mine={room.ownerUid === me?.uid} />
@@ -49,7 +50,11 @@ export function RoomsPage() {
 
   return (
     <>
-      <PageHeader title="Rooms" subtitle="Listen to the same song at the same time" />
+      <PageHeader
+        title="Rooms"
+        subtitle="Listen to the same song at the same time"
+        actions={data && rooms.length > 0 && !hasRoom && createButton}
+      />
 
       {loading && (
         <div className="flex justify-center py-16">
@@ -72,8 +77,7 @@ export function RoomsPage() {
         />
       )}
       {data && rooms.length > 0 && (
-        <div className="space-y-6 px-4 pb-6 md:px-8">
-          {!hasRoom && createButton}
+        <div className="pb-7">
           {section('Live now', live)}
           {section('Closed', closed)}
         </div>

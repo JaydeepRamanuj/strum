@@ -1,7 +1,9 @@
-import { Check } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/Button';
+import { textLinkClass } from '@/components/fieldStyles';
 import { Modal } from '@/components/Modal';
+import { SearchField } from '@/components/SearchField';
+import { SongPickList } from '@/features/library/SongPickList';
 import { Select } from '@/components/Select';
 import { toast } from '@/components/toastStore';
 import { usePublicPlaylists } from '@/features/discover/usePublicPlaylists';
@@ -114,18 +116,18 @@ export function SongPickerDialog({
         </Button>
       }
     >
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <input
-          type="search"
-          aria-label="Find songs"
+      <div className="mb-3 flex items-center gap-2">
+        <SearchField
+          label="Find songs"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
           placeholder="Find songs"
-          className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent"
+          className="flex-1 bg-bg!"
         />
         {lists.length > 0 && (
           <Select
             label="Pick from"
+            className="w-2/5"
             value={from}
             onChange={setFrom}
             options={[
@@ -137,51 +139,20 @@ export function SongPickerDialog({
       </div>
 
       {candidates.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted">No songs to pick here.</p>
+        <p className="py-7 text-center text-muted">No songs to pick here.</p>
       ) : (
         <>
-          <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-muted">
             <span>
               {full ? `That's the most you can pick (${max}).` : count(candidates.length)}
             </span>
             {from !== ALL && !full && (
-              <button
-                type="button"
-                onClick={pickAll}
-                className="font-medium text-fg underline-offset-4 hover:underline"
-              >
+              <button type="button" onClick={pickAll} className={textLinkClass}>
                 Select all
               </button>
             )}
           </div>
-          <ul className="max-h-[45dvh] space-y-0.5 overflow-y-auto">
-            {candidates.map((song) => {
-              const checked = picked.has(song.id);
-              return (
-                <li key={song.id}>
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={checked}
-                    disabled={full && !checked}
-                    onClick={() => toggle(song.id)}
-                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-2 disabled:opacity-50"
-                  >
-                    <span
-                      className={`flex size-5 shrink-0 items-center justify-center rounded border ${checked ? 'border-accent bg-accent text-accent-fg' : 'border-muted'}`}
-                      aria-hidden
-                    >
-                      {checked && <Check className="size-3.5" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm">{song.title}</span>
-                      <span className="block truncate text-xs text-muted">{song.artist}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <SongPickList songs={candidates} picked={picked} onToggle={toggle} full={full} />
         </>
       )}
 

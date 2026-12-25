@@ -1,19 +1,25 @@
 import {
   closestCenter,
   DndContext,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
 import { X } from 'lucide-react';
 import { useMemo } from 'react';
-import { Button } from '@/components/Button';
 import { Cover } from '@/components/Cover';
+import { textLinkClass } from '@/components/fieldStyles';
 import { IconButton } from '@/components/IconButton';
 import { QueueRow } from './QueueRow';
 import { usePlayerStore } from './playerStore';
+import { SongFacts } from './SongFacts';
 
 /**
  * Current song plus "Next up". Mobile: bottom sheet. Desktop: right-hand panel.
@@ -27,7 +33,10 @@ export function QueuePanel() {
   const inRoom = usePlayerStore((s) => s.roomId !== null);
   const { setQueueOpen, moveInQueue, removeFromQueue, clearQueue } = usePlayerStore.getState();
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   // Row ids encode the absolute queue position, so duplicates of the same song stay distinct.
   const upcoming = useMemo(
@@ -49,6 +58,8 @@ export function QueuePanel() {
     if (from !== undefined && to !== undefined) moveInQueue(from, to);
   };
 
+  const heading = 'flex items-baseline justify-between pt-4.5 pb-1.5 font-medium text-muted';
+
   return (
     <>
       {/* Mobile: dim the page behind the sheet; tapping it closes the queue. */}
@@ -58,49 +69,46 @@ export function QueuePanel() {
         onClick={() => setQueueOpen(false)}
       />
       <aside
-        role="dialog"
         aria-label="Queue"
-        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[70dvh] flex-col rounded-t-2xl border-t border-border bg-surface shadow-2xl md:inset-x-auto md:top-0 md:right-0 md:bottom-player md:max-h-none md:w-96 md:rounded-none md:border-t-0 md:border-l"
+        className="fixed inset-x-0 bottom-0 z-40 flex h-[78dvh] animate-sheet flex-col rounded-t-2xl border border-b-0 border-border bg-surface pb-[env(safe-area-inset-bottom)] md:static md:h-auto md:w-67 md:shrink-0 md:animate-none md:rounded-none md:border-y-0 md:border-r-0 md:bg-bg md:pb-0"
       >
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 className="font-semibold">Queue</h2>
+        <div className="flex items-center justify-between pt-3 pr-2 pb-1.5 pl-4">
+          <h2 className="min-w-0 truncate text-base">
+            {inRoom ? (source?.name ?? 'Room') : 'Queue'}
+          </h2>
           <IconButton
             label="Close queue"
-            icon={<X className="size-5" />}
+            icon={<X className="size-4.5" />}
             onClick={() => setQueueOpen(false)}
           />
         </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
+        <div className="min-h-0 flex-1 [scrollbar-width:thin] overflow-y-auto px-4 pb-4">
           {current && (
-            <section className="mb-4">
-              <h3 className="px-2 pb-1 text-xs font-semibold tracking-wider text-muted uppercase">
-                Now playing
-              </h3>
-              <div className="flex items-center gap-3 px-2 py-1.5">
-                <Cover src={current.coverUrl} seed={current.id} className="size-10" rounded="md" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-accent">{current.title}</p>
-                  <p className="truncate text-xs text-muted">
-                    {current.artist}
-                    {source ? ` · ${source.name}` : ''}
-                  </p>
-                </div>
+            <section aria-label="Now playing" className="flex items-center gap-3 py-2">
+              <Cover src={current.coverUrl} seed={current.id} className="size-11.5" />
+              <div className="min-w-0">
+                <p className="truncate font-medium text-accent">{current.title}</p>
+                <p className="truncate text-xs text-muted">
+                  {current.artist}
+                  {source && !inRoom ? ` · ${source.name}` : ''}
+                </p>
               </div>
             </section>
           )}
 
-          <section>
-            <div className="flex items-center justify-between px-2 pb-1">
-              <h3 className="text-xs font-semibold tracking-wider text-muted uppercase">Next up</h3>
+          <section aria-label="Next up">
+            <div className={heading}>
+              <h3 className="font-medium tracking-normal">Next up</h3>
               {upcoming.length > 0 && !inRoom && (
-                <Button variant="ghost" className="h-7 px-2 text-xs" onClick={clearQueue}>
+                <button type="button" className={textLinkClass} onClick={clearQueue}>
                   Clear
-                </Button>
+                </button>
               )}
             </div>
             {upcoming.length === 0 ? (
-              <p className="px-2 py-4 text-sm text-muted">Nothing queued after this song.</p>
+              <p className="py-1 text-muted">
+                {current ? 'Nothing queued after this song.' : 'Songs you play line up here.'}
+              </p>
             ) : (
               <DndContext
                 sensors={sensors}
@@ -111,7 +119,7 @@ export function QueuePanel() {
                   items={upcoming.map((r) => r.id)}
                   strategy={verticalListSortingStrategy}
                 >
-                  <ul className="space-y-0.5">
+                  <ul className="-mx-2">
                     {upcoming.map((r) => (
                       <QueueRow
                         key={r.id}
@@ -126,6 +134,13 @@ export function QueuePanel() {
               </DndContext>
             )}
           </section>
+
+          {current && (
+            <section aria-label="This song">
+              <h3 className={`${heading} tracking-normal`}>This song</h3>
+              <SongFacts song={current} />
+            </section>
+          )}
         </div>
       </aside>
     </>

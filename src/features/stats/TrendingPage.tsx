@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@/components/PageHeader';
+import { Segmented } from '@/components/Segmented';
 import { MyTopSongsTab } from './MyTopSongsTab';
 import { RecentlyPlayedTab } from './RecentlyPlayedTab';
 import { TrendingTab } from './TrendingTab';
@@ -24,27 +25,14 @@ export function TrendingPage() {
     <>
       <PageHeader title="Trending" />
 
-      <div className="overflow-x-auto px-4 pb-3 md:px-8">
-        <div
-          role="tablist"
-          aria-label="Trending"
-          className="inline-flex rounded-full bg-surface-2 p-1"
-        >
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setParams(id === 'everyone' ? {} : { tab: id }, { replace: true })}
-              className={`rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-4 ${
-                tab === id ? 'bg-surface text-fg shadow' : 'text-muted hover:text-fg'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="[scrollbar-width:none] overflow-x-auto px-4 pb-3.5 md:px-6">
+        <Segmented
+          tabs
+          label="Trending"
+          value={tab}
+          onChange={(id) => setParams(id === 'everyone' ? {} : { tab: id }, { replace: true })}
+          options={TABS}
+        />
       </div>
 
       <div role="tabpanel">

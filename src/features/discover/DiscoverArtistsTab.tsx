@@ -1,15 +1,14 @@
-import { Mic2, Search } from 'lucide-react';
+import { Mic2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { cardGridClass } from '@/components/cardGrid';
 import { EmptyState } from '@/components/EmptyState';
+import { SearchField } from '@/components/SearchField';
 import { Spinner } from '@/components/Spinner';
 import { PlaylistCover } from '@/features/playlists/PlaylistCover';
 import { normalizeText } from '@/lib/keywords';
 import { groupArtists } from './artists';
 import { usePublicSongs } from './usePublicSongs';
-
-const inputClass =
-  'h-10 w-full rounded-full border border-border bg-surface-2 pr-4 pl-9 text-sm outline-none focus:border-accent';
 
 /** Artists with public songs, grouped from the songs' artist tags. */
 export function DiscoverArtistsTab() {
@@ -49,31 +48,26 @@ export function DiscoverArtistsTab() {
   }
 
   return (
-    <div className="px-4 pb-6 md:px-8">
-      <label className="relative mb-3 block sm:max-w-xs">
-        <span className="sr-only">Find an artist</span>
-        <Search
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-          aria-hidden
-        />
-        <input
-          type="search"
+    <div className="pb-7">
+      <div className="px-4 pb-3 md:px-6">
+        <SearchField
+          label="Find an artist"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
           placeholder="Artist"
-          className={inputClass}
+          className="md:max-w-80"
         />
-      </label>
+      </div>
 
       {visible.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted">No artists match “{query}”.</p>
+        <p className="px-4 py-7 text-center text-muted">No artists match “{query}”.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <ul className={cardGridClass}>
           {visible.map((artist) => (
             <li key={artist.key}>
               <NavLink
                 to={`/discover/artist/${encodeURIComponent(artist.key)}`}
-                className="block rounded-xl p-2 transition-colors hover:bg-surface-2"
+                className="group/card block"
               >
                 <PlaylistCover
                   coverUrl={null}
@@ -81,7 +75,9 @@ export function DiscoverArtistsTab() {
                   seed={artist.key}
                   className="w-full"
                 />
-                <p className="mt-2 truncate text-sm font-medium">{artist.name}</p>
+                <p className="mt-2 truncate font-medium underline-offset-3 group-hover/card:underline">
+                  {artist.name}
+                </p>
                 <p className="truncate text-xs text-muted">
                   {artist.songs.length} {artist.songs.length === 1 ? 'song' : 'songs'}
                 </p>

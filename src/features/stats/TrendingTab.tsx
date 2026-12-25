@@ -12,6 +12,7 @@ const SOURCE: PlaySource = { type: 'trending', name: 'Trending' };
 export function TrendingTab() {
   const { trending, loading, error } = useTrending();
   const songs = trending.map((t) => t.song);
+  const most = Math.max(1, trending[0]?.count ?? 1);
   const counts = new Map(trending.map((t) => [t.song.id, t.count]));
 
   return (
@@ -29,6 +30,7 @@ export function TrendingTab() {
         songs={songs}
         source={SOURCE}
         ranked
+        share={(song) => (counts.get(song.id) ?? 0) / most}
         trailing={(song) => playsLabel(counts.get(song.id) ?? 0)}
       />
     </StatsTab>

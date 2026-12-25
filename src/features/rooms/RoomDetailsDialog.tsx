@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/Button';
+import { inputClass, labelClass } from '@/components/fieldStyles';
 import { Modal } from '@/components/Modal';
 import { friendlyError, ValidationError } from '@/lib/errors';
 import type { RoomDetails } from '@/types/room';
@@ -11,9 +12,6 @@ interface RoomDetailsDialogProps {
   onSubmit: (details: RoomDetails) => Promise<void>;
   onClose: () => void;
 }
-
-const inputClass =
-  'h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent';
 
 const EMPTY: RoomDetails = { name: '', genre: '', description: null, activeTimes: '' };
 
@@ -60,7 +58,7 @@ export function RoomDetailsDialog({
     hint?: string,
   ) => (
     <label className="block">
-      <span className="mb-1 block text-xs font-medium text-muted">{label}</span>
+      <span className={labelClass}>{label}</span>
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -86,17 +84,17 @@ export function RoomDetailsDialog({
           'Just so friends know when to drop in. You can start the room any time.',
         )}
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-muted">Description (optional)</span>
+          <span className={labelClass}>Description (optional)</span>
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={300}
             rows={3}
-            className="w-full resize-none rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
+            className={`${inputClass} h-auto! resize-none py-2`}
           />
         </label>
         {error && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-danger">
             {error}
           </p>
         )}

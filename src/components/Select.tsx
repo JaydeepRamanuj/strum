@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { Popover } from './Popover';
 
 export interface SelectOption<T extends string | number> {
   value: T;
@@ -13,12 +14,11 @@ interface SelectProps<T extends string | number> {
   options: SelectOption<T>[];
   /** Accessible name, since the trigger shows only the current option. */
   label: string;
-  /** Fully rounded, as in the library toolbar. */
-  pill?: boolean;
+  className?: string;
 }
 
 /**
- * Dropdown drawn by the app (not the browser's native list), so it matches the dark theme.
+ * Dropdown drawn by the app (not the browser's native list), so it follows the palette.
  * Keyboard: ↑/↓ move, Enter/Space choose, Home/End jump, Escape or Tab closes.
  */
 export function Select<T extends string | number>({
@@ -26,7 +26,7 @@ export function Select<T extends string | number>({
   onChange,
   options,
   label,
-  pill = false,
+  className,
 }: SelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -40,16 +40,6 @@ export function Select<T extends string | number>({
   );
   const selected = options[selectedIndex];
 
-  // Close when the user clicks or taps anywhere else.
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    return () => document.removeEventListener('pointerdown', onPointer);
-  }, [open]);
-
   // Move keyboard focus into the list when it opens.
   useEffect(() => {
     if (open) listRef.current?.focus();
@@ -60,10 +50,15 @@ export function Select<T extends string | number>({
     setOpen(true);
   };
 
+  const close = () => {
+    setOpen(false);
+    rootRef.current?.querySelector('button')?.focus({ preventScroll: true });
+  };
+
   const choose = (index: number) => {
     const option = options[index];
     if (option) onChange(option.value);
-    setOpen(false);
+    close();
   };
 
   const onTriggerKey = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -74,6 +69,9 @@ export function Select<T extends string | number>({
   };
 
   const onListKey = (e: KeyboardEvent<HTMLUListElement>) => {
+    // Arrow keys and space are also player shortcuts: not from here.
+    e.stopPropagation();
+    e.nativeEvent.stopImmediatePropagation();
     const last = options.length - 1;
     switch (e.key) {
       case 'ArrowDown':
@@ -97,72 +95,62 @@ export function Select<T extends string | number>({
         e.preventDefault();
         choose(active);
         break;
-      case 'Escape':
-        e.preventDefault();
-        setOpen(false);
-        break;
       case 'Tab':
-        setOpen(false);
+        e.preventDefault();
+        close();
         break;
     }
   };
 
   return (
-    <div ref={rootRef} className="relative inline-block">
+    <div ref={rootRef} className={clsx('inline-block min-w-0', className)}>
       <button
         type="button"
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        onClick={() => (open ? setOpen(false) : openList())}
+        onClick={() => (open ? close() : openList())}
         onKeyDown={onTriggerKey}
-        className={clsx(
-          'flex h-10 w-full min-w-32 items-center justify-between gap-3 border border-border bg-surface-2 pr-3 pl-4 text-sm text-fg transition-colors outline-none hover:border-zinc-600 focus-visible:border-accent',
-          pill ? 'rounded-full' : 'rounded-lg',
-        )}
+        className="flex h-10 w-full items-center justify-between gap-2 rounded-[9px] border border-border bg-surface pr-2.5 pl-3 text-left whitespace-nowrap hover:border-fg/30"
       >
         <span className="truncate">{selected?.label}</span>
-        <ChevronDown
-          className={clsx('size-4 shrink-0 text-muted transition-transform', open && 'rotate-180')}
-          aria-hidden
-        />
+        <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
       </button>
 
       {open && (
-        <ul
-          ref={listRef}
-          id={listId}
-          role="listbox"
-          tabIndex={-1}
-          aria-label={label}
-          aria-activedescendant={`${listId}-${active}`}
-          onKeyDown={onListKey}
-          className="absolute right-0 left-0 z-40 mt-1 max-h-72 min-w-full overflow-y-auto rounded-xl border border-border bg-surface-2 p-1 shadow-xl outline-none"
-        >
-          {options.map((option, i) => {
-            const isSelected = option.value === value;
-            const isActive = i === active;
-            return (
+        <Popover anchor={rootRef} align="start" matchWidth onClose={close}>
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            tabIndex={-1}
+            aria-label={label}
+            aria-activedescendant={`${listId}-${active}`}
+            onKeyDown={onListKey}
+            className="outline-none"
+          >
+            {options.map((option, i) => (
               <li
                 key={String(option.value)}
                 id={`${listId}-${i}`}
                 role="option"
-                aria-selected={isSelected}
+                aria-selected={option.value === value}
                 onPointerEnter={() => setActive(i)}
                 onClick={() => choose(i)}
                 className={clsx(
-                  'flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm whitespace-nowrap',
-                  isActive ? 'bg-zinc-700 text-fg' : 'text-fg',
-                  isSelected && 'font-semibold text-accent',
+                  'flex min-h-11.5 items-center justify-between gap-4 rounded-lg px-3 whitespace-nowrap md:min-h-9 md:rounded-[7px] md:px-2.5',
+                  i === active && 'bg-hover',
                 )}
               >
                 {option.label}
-                {isSelected && <Check className="size-4 shrink-0" aria-hidden />}
+                {option.value === value && (
+                  <Check className="size-4 shrink-0 text-accent" aria-hidden />
+                )}
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        </Popover>
       )}
     </div>
   );

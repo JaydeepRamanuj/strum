@@ -1,4 +1,4 @@
-import { CircleArrowDown } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useDownloadsStore } from './downloadsStore';
 
 /** Small icon after a song title: downloaded, or a progress ring while downloading. */
@@ -20,7 +20,5 @@ export function DownloadMark({ songId }: { songId: string }) {
     );
   }
   if (!downloaded) return null;
-  return (
-    <CircleArrowDown className="size-3.5 shrink-0 text-accent" aria-label="Downloaded" role="img" />
-  );
+  return <Download className="size-3.5 shrink-0 text-accent" aria-label="Downloaded" role="img" />;
 }

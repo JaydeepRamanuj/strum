@@ -1,9 +1,8 @@
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PlayerSession } from '@/components/layout/PlayerSession';
 import { NotFoundPage } from '@/components/NotFoundPage';
-import { Spinner } from '@/components/Spinner';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { HomePage } from '@/features/home/HomePage';
@@ -40,22 +39,9 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<PlayerSession />}>
-          <Route
-            path="/now-playing"
-            element={
-              <Suspense
-                fallback={
-                  <div className="flex justify-center py-24">
-                    <Spinner label="Loading" />
-                  </div>
-                }
-              >
-                <NowPlayingPage />
-              </Suspense>
-            }
-          />
           <Route element={<AppLayout />}>
             <Route index element={<HomePage />} />
+            <Route path="now-playing" element={<NowPlayingPage />} />
             <Route path="library" element={<LibraryPage />} />
             <Route path="upload" element={<UploadPage />} />
             <Route path="search" element={<SearchPage />} />

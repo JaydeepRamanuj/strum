@@ -1,3 +1,5 @@
+import { cardGridClass } from '@/components/cardGrid';
+import { SectionHeading } from '@/components/SectionHeading';
 import { DiscoverPlaylistCard } from './DiscoverPlaylistCard';
 import { usePinnedPlaylists } from './usePinnedPlaylists';
 
@@ -7,25 +9,23 @@ export function PinnedLibrarySection() {
   if (pinned.length === 0) return null;
 
   return (
-    <section aria-labelledby="library-pinned" className="px-4 pb-4 md:hidden">
-      <h2
-        id="library-pinned"
-        className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase"
-      >
-        Pinned
-      </h2>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {pinned.map((item) => (
-          <li key={item.playlist.id}>
-            <DiscoverPlaylistCard
-              item={item}
-              mine={false}
-              pinned
-              onTogglePin={() => togglePin(item.playlist)}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="md:hidden">
+      <section aria-labelledby="library-pinned">
+        <SectionHeading id="library-pinned">Pinned</SectionHeading>
+        <ul className={cardGridClass}>
+          {pinned.map((item) => (
+            <li key={item.playlist.id}>
+              <DiscoverPlaylistCard
+                item={item}
+                mine={false}
+                pinned
+                onTogglePin={() => togglePin(item.playlist)}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+      <SectionHeading>Yours</SectionHeading>
+    </div>
   );
 }

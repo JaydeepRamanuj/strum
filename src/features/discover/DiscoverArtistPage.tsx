@@ -1,11 +1,15 @@
-import { ArrowLeft, Mic2, Play, Shuffle } from 'lucide-react';
+import { Mic2, Play, Shuffle } from 'lucide-react';
 import { useMemo } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { BackLink } from '@/components/BackLink';
 import { Button } from '@/components/Button';
+import { CollectionHeader } from '@/components/CollectionHeader';
 import { EmptyState } from '@/components/EmptyState';
-import { PageHeader } from '@/components/PageHeader';
 import { Spinner } from '@/components/Spinner';
 import { usePlayerStore } from '@/features/player/playerStore';
+import { PlaylistCover } from '@/features/playlists/PlaylistCover';
+import { totalDurationSec } from '@/features/playlists/resolvePlaylistSongs';
+import { formatTotalDuration } from '@/lib/formatters';
 import { groupArtists, songsByArtist } from './artists';
 import { DiscoverSongList } from './DiscoverSongList';
 import { DISCOVER_SOURCE } from './publicSongs';
@@ -55,35 +59,27 @@ export function DiscoverArtistPage() {
   };
 
   return (
-    <>
-      <div className="px-4 pt-4 md:px-8">
-        <Link
-          to="/discover?tab=artists"
-          className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          Discover
-        </Link>
-      </div>
-      <PageHeader
+    <div className="pb-7">
+      <BackLink to="/discover?tab=artists">Discover</BackLink>
+      <CollectionHeader
+        image={<PlaylistCover coverUrl={null} songs={songs} seed={key} className="w-37 md:w-43" />}
+        kind="Artist"
         title={name}
-        subtitle={`${songs.length} ${songs.length === 1 ? 'song' : 'songs'} shared by friends`}
+        meta={`${songs.length} ${songs.length === 1 ? 'song' : 'songs'} shared by friends, ${formatTotalDuration(totalDurationSec(songs))}`}
         actions={
-          <div className="flex gap-2">
+          <>
             <Button onClick={() => play(false)}>
-              <Play className="size-4" aria-hidden />
+              <Play className="fill-current" aria-hidden />
               Play
             </Button>
             <Button variant="secondary" onClick={() => play(true)}>
-              <Shuffle className="size-4" aria-hidden />
+              <Shuffle aria-hidden />
               Shuffle
             </Button>
-          </div>
+          </>
         }
       />
-      <div className="px-4 md:px-8">
-        <DiscoverSongList songs={songs} source={source} />
-      </div>
-    </>
+      <DiscoverSongList songs={songs} source={source} />
+    </div>
   );
 }

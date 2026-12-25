@@ -1,11 +1,15 @@
-import { Mic2, Play, Search } from 'lucide-react';
+import { ArrowLeft, History, Mic2, Play, Search } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { NavLink, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/Button';
 import { Cover } from '@/components/Cover';
 import { EmptyState } from '@/components/EmptyState';
+import { textLinkClass } from '@/components/fieldStyles';
 import { PageHeader } from '@/components/PageHeader';
+import { SearchField } from '@/components/SearchField';
+import { SectionHeading } from '@/components/SectionHeading';
 import { useSongActions } from '@/features/library/useSongActions';
+import { SongList } from '@/features/library/SongList';
 import { SongRow } from '@/features/library/SongRow';
 import { useSongs } from '@/features/library/useSongs';
 import { usePlaylists } from '@/features/playlists/usePlaylists';
@@ -120,26 +124,33 @@ export function SearchPage() {
     const browseSource = { type: 'search' as const, name: title };
 
     return (
-      <>
+      <div className="pb-7">
+        <div className="flex min-h-11 items-center px-3 pt-2.5 md:px-5 md:pt-3">
+          <button
+            type="button"
+            onClick={backToResults}
+            className="inline-flex items-center gap-1.5 rounded-[7px] py-1.5 pr-2 pl-1 text-muted hover:text-fg"
+          >
+            <ArrowLeft className="size-4.5" aria-hidden />
+            Back to results
+          </button>
+        </div>
         <PageHeader
           title={title}
           subtitle={`${songs.length} ${songs.length === 1 ? 'song' : 'songs'}`}
+          actions={
+            <Button
+              onClick={() => usePlayerStore.getState().playList(songs, 0, browseSource)}
+              disabled={songs.length === 0}
+            >
+              <Play className="fill-current" aria-hidden />
+              Play all
+            </Button>
+          }
         />
-        <div className="flex flex-wrap items-center gap-3 px-4 pb-4 md:px-8">
-          <Button
-            onClick={() => usePlayerStore.getState().playList(songs, 0, browseSource)}
-            disabled={songs.length === 0}
-          >
-            <Play className="size-4" aria-hidden />
-            Play all
-          </Button>
-          <Button variant="ghost" onClick={backToResults}>
-            Back to results
-          </Button>
-        </div>
-        <ul className="space-y-0.5 px-4 pb-6 md:px-8">{rowsFor(songs)}</ul>
+        <SongList>{rowsFor(songs)}</SongList>
         {actions.dialogs}
-      </>
+      </div>
     );
   }
 
@@ -152,71 +163,69 @@ export function SearchPage() {
     results.albums.length === 0 &&
     results.playlists.length === 0;
 
+  const line =
+    'flex min-h-14 w-full items-center gap-3 border-b border-border px-4 py-2 text-left hover:bg-hover md:px-6';
+  const lines = 'border-t border-border @min-[41rem]/main:grid @min-[41rem]/main:grid-cols-2';
+  const text = (title: string, note: string) => (
+    <span className="min-w-0 flex-1">
+      <span className="block truncate font-medium">{title}</span>
+      <span className="block truncate text-xs text-muted">{note}</span>
+    </span>
+  );
+  const songCount = (n: number) => `${n} ${n === 1 ? 'song' : 'songs'}`;
+
   return (
-    <>
+    <div className="pb-7">
       <PageHeader title="Search" />
-      <form onSubmit={submit} role="search" className="px-4 pb-4 md:px-8">
-        <label className="relative block max-w-xl">
-          <span className="sr-only">Search songs, artists, albums and playlists</span>
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted"
-            aria-hidden
-          />
-          <input
-            type="search"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Songs, artists, albums, playlists"
-            className="h-11 w-full rounded-full border border-border bg-surface-2 pr-4 pl-10 text-sm outline-none focus:border-accent"
-          />
-        </label>
+      <form onSubmit={submit} role="search" className="px-4 pb-3 md:px-6">
+        <SearchField
+          large
+          label="Search songs, artists, albums and playlists"
+          value={input}
+          onChange={setInput}
+          placeholder="Songs, artists, albums, playlists"
+        />
       </form>
 
-      {!hasQuery && (
-        <section className="px-4 md:px-8">
-          {recent.length > 0 ? (
-            <>
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-xs font-semibold tracking-wider text-muted uppercase">
-                  Recent searches
-                </h2>
-                <Button
-                  variant="ghost"
-                  className="h-7 px-2 text-xs"
+      {!hasQuery &&
+        (recent.length > 0 ? (
+          <section>
+            <SectionHeading
+              action={
+                <button
+                  type="button"
+                  className={textLinkClass}
                   onClick={() => {
                     clearRecentSearches();
                     setRecent([]);
                   }}
                 >
                   Clear
-                </Button>
-              </div>
-              <ul className="space-y-0.5">
-                {recent.map((text) => (
-                  <li key={text} className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setInput(text)}
-                      className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2"
-                    >
-                      <Search className="size-4 text-muted" aria-hidden />
-                      <span className="truncate">{text}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <EmptyState
-              icon={<Search />}
-              title="Search your library"
-              description="Find songs, artists, albums and playlists."
-            />
-          )}
-        </section>
-      )}
+                </button>
+              }
+            >
+              Recent searches
+            </SectionHeading>
+            <ul className="border-t border-border">
+              {recent.map((item) => (
+                <li key={item}>
+                  <button type="button" onClick={() => setInput(item)} className={line}>
+                    <History className="size-4 text-muted" aria-hidden />
+                    <span className="truncate">{item}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <EmptyState
+            icon={<Search />}
+            title="Search your library"
+            description="Find songs, artists, albums and playlists."
+          />
+        ))}
 
-      {hasQuery && loading && <p className="px-4 text-sm text-muted md:px-8">Loading…</p>}
+      {hasQuery && loading && <p className="px-4 text-muted md:px-6">Loading…</p>}
 
       {hasQuery && !loading && noResults && (
         <EmptyState
@@ -227,17 +236,13 @@ export function SearchPage() {
       )}
 
       {hasQuery && !loading && !noResults && (
-        <div className="space-y-8 px-4 pb-6 md:px-8">
+        <>
           {results.songs.length > 0 && (
             <section>
-              <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
-                Songs
-              </h2>
-              <ul className="space-y-0.5">
-                {rowsFor(results.songs.slice(0, SONG_LIMIT).map((h) => h.song))}
-              </ul>
+              <SectionHeading>Songs</SectionHeading>
+              <SongList>{rowsFor(results.songs.slice(0, SONG_LIMIT).map((h) => h.song))}</SongList>
               {results.songs.length > SONG_LIMIT && (
-                <p className="mt-2 text-xs text-muted">
+                <p className="px-4 pt-2 text-xs text-muted md:px-6">
                   Showing the top {SONG_LIMIT} of {results.songs.length} songs. Narrow your search
                   to see more.
                 </p>
@@ -247,26 +252,19 @@ export function SearchPage() {
 
           {results.artists.length > 0 && (
             <section>
-              <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
-                Artists
-              </h2>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <SectionHeading>Artists</SectionHeading>
+              <ul className={lines}>
                 {results.artists.slice(0, GROUP_LIMIT).map((artist) => (
                   <li key={artist.name}>
                     <button
                       type="button"
                       onClick={() => browse('artist', artist.name)}
-                      className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-surface-2"
+                      className={line}
                     >
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2">
-                        <Mic2 className="size-5 text-muted" aria-hidden />
+                      <span className="grid size-9.5 shrink-0 place-items-center rounded-full border border-border bg-surface">
+                        <Mic2 className="size-4 text-muted" aria-hidden />
                       </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{artist.name}</span>
-                        <span className="block truncate text-xs text-muted">
-                          {artist.count} {artist.count === 1 ? 'song' : 'songs'}
-                        </span>
-                      </span>
+                      {text(artist.name, songCount(artist.count))}
                     </button>
                   </li>
                 ))}
@@ -276,27 +274,21 @@ export function SearchPage() {
 
           {results.albums.length > 0 && (
             <section>
-              <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
-                Albums
-              </h2>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <SectionHeading>Albums</SectionHeading>
+              <ul className={lines}>
                 {results.albums.slice(0, GROUP_LIMIT).map((album) => (
                   <li key={`${album.name}|${album.artist}`}>
                     <button
                       type="button"
                       onClick={() => browse('album', album.name, album.artist)}
-                      className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-surface-2"
+                      className={line}
                     >
                       <Cover
                         src={album.sample.coverUrl}
                         seed={album.sample.id}
-                        className="size-10"
-                        rounded="md"
+                        className="size-9.5"
                       />
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{album.name}</span>
-                        <span className="block truncate text-xs text-muted">{album.artist}</span>
-                      </span>
+                      {text(album.name, album.artist)}
                     </button>
                   </li>
                 ))}
@@ -306,39 +298,32 @@ export function SearchPage() {
 
           {results.playlists.length > 0 && (
             <section>
-              <h2 className="mb-2 text-xs font-semibold tracking-wider text-muted uppercase">
-                Playlists
-              </h2>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <SectionHeading>Playlists</SectionHeading>
+              <ul className={lines}>
                 {results.playlists.slice(0, GROUP_LIMIT).map(({ playlist }) => (
                   <li key={playlist.id}>
-                    <NavLink
+                    <Link
                       to={`/playlist/${playlist.id}`}
                       onClick={() => remember(query)}
-                      className="flex items-center gap-3 rounded-lg p-2 hover:bg-surface-2"
+                      className={line}
                     >
                       <PlaylistCover
                         coverUrl={playlist.coverUrl}
                         songs={resolvePlaylistSongs(playlist.songIds.slice(0, 4), library)}
                         seed={playlist.id}
-                        className="size-10"
+                        className="size-9.5"
                       />
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{playlist.name}</span>
-                        <span className="block truncate text-xs text-muted">
-                          {playlist.songIds.length} songs
-                        </span>
-                      </span>
-                    </NavLink>
+                      {text(playlist.name, songCount(playlist.songIds.length))}
+                    </Link>
                   </li>
                 ))}
               </ul>
             </section>
           )}
-        </div>
+        </>
       )}
 
       {actions.dialogs}
-    </>
+    </div>
   );
 }

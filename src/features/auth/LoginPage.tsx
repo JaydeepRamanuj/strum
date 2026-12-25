@@ -50,22 +50,47 @@ export function LoginPage() {
   };
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-4 text-center">
-      <AudioLines className="size-14 text-accent" aria-hidden />
-      <div>
-        <h1 className="text-3xl font-bold">Strum</h1>
-        <p className="mt-2 text-sm text-muted">Your music, for you and your friends.</p>
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden p-6">
+      <GateWave />
+      <div className="relative grid w-full max-w-85 justify-items-center gap-3 text-center">
+        <AudioLines className="size-8.5 text-accent" aria-hidden />
+        <h1 className="text-[2.75rem] leading-tight tracking-[-0.04em] md:text-[3.5rem]">Strum</h1>
+        <p className="mb-3 text-base text-muted">Your music, for you and your friends.</p>
+        <Button
+          variant="secondary"
+          onClick={() => void handleSignIn()}
+          disabled={busy}
+          className="h-12! w-full bg-surface text-[0.9375rem]"
+        >
+          {busy ? <Spinner className="size-5" label="Signing in" /> : <GoogleLogo />}
+          Continue with Google
+        </Button>
+        <p className="text-xs text-muted">Invite-only. Ask the owner to add your email.</p>
       </div>
-      <Button
-        variant="secondary"
-        onClick={() => void handleSignIn()}
-        disabled={busy}
-        className="bg-white text-zinc-900 hover:bg-zinc-200"
-      >
-        {busy ? <Spinner className="size-5 text-zinc-500" label="Signing in" /> : <GoogleLogo />}
-        Continue with Google
-      </Button>
-      <p className="max-w-xs text-xs text-muted">Invite-only. Ask the owner to add your email.</p>
     </main>
+  );
+}
+
+const GATE_BARS = Array.from({ length: 150 }, (_, i) => {
+  const swell = Math.abs(Math.sin(i * 0.1 + 2) * 0.6 + Math.sin(i * 0.031) * 0.4);
+  const jitter = 0.7 + 0.3 * Math.abs(Math.sin(i * 12.9898));
+  return Math.max(3, (0.18 + 0.82 * swell) * jitter * 100);
+});
+
+/** A waveform along the bottom of the page, for looks. */
+function GateWave() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 600 200"
+      preserveAspectRatio="none"
+      className="absolute inset-x-0 bottom-0 h-[34%] w-full text-accent opacity-28"
+    >
+      <path
+        d={GATE_BARS.map((h, i) => `M${i * 4 + 2} ${100 - h}v${h * 2}`).join('')}
+        stroke="currentColor"
+        strokeWidth="2.4"
+      />
+    </svg>
   );
 }

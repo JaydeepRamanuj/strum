@@ -1,7 +1,8 @@
-import { UserMinus, Users } from 'lucide-react';
+import { UserMinus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/Button';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { SettingsSection } from '@/features/settings/SettingsSection';
 import { formatInviteCode } from './inviteCode';
 import { removeFriend } from './inviteApi';
 import type { Friend } from '@/types/invite';
@@ -15,29 +16,22 @@ export function FriendsSection({ adminEmail }: { adminEmail: string }) {
   const sorted = useMemo(() => [...items].sort((a, b) => a.email.localeCompare(b.email)), [items]);
 
   return (
-    <section aria-labelledby="friends-heading" className="space-y-4">
-      <div>
-        <h2 id="friends-heading" className="flex items-center gap-2 text-lg font-semibold">
-          <Users className="size-5 text-accent" aria-hidden />
-          Friends
-        </h2>
-        <p className="mt-1 text-sm text-muted">
-          Everyone who can sign in. Removing someone stops their access straight away; their songs
-          stay in the database.
-        </p>
-      </div>
+    <SettingsSection
+      title="Friends"
+      description="Everyone who can sign in. Removing someone stops their access straight away; their songs stay in the database."
+    >
+      {error && <p className="text-danger">Couldn't load friends. Check your connection.</p>}
 
-      {error && (
-        <p className="text-sm text-danger">Couldn't load friends. Check your connection.</p>
-      )}
-
-      <ul className="divide-y divide-border rounded-xl border border-border">
+      <ul className="border-t border-border">
         {sorted.map((friend) => {
           const isMe = friend.email === adminEmail.toLowerCase();
           return (
-            <li key={friend.email} className="flex items-center gap-3 px-4 py-3">
+            <li
+              key={friend.email}
+              className="flex min-h-14 items-center gap-2 border-b border-border py-2"
+            >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">
+                <p className="truncate font-medium">
                   {friend.email}
                   {isMe && <span className="ml-2 text-xs text-muted">(you)</span>}
                 </p>
@@ -51,11 +45,11 @@ export function FriendsSection({ adminEmail }: { adminEmail: string }) {
               {!isMe && (
                 <Button
                   variant="ghost"
-                  className="h-8 px-3 text-danger"
+                  size="sm"
                   aria-label={`Remove ${friend.email}`}
                   onClick={() => setRemoving(friend)}
                 >
-                  <UserMinus className="size-4" aria-hidden />
+                  <UserMinus aria-hidden />
                   Remove
                 </Button>
               )}
@@ -74,6 +68,6 @@ export function FriendsSection({ adminEmail }: { adminEmail: string }) {
           onConfirm={() => removeFriend(removing.email)}
         />
       )}
-    </section>
+    </SettingsSection>
   );
 }

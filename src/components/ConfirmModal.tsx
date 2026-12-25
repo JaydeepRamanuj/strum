@@ -51,7 +51,7 @@ export function ConfirmModal({
         </>
       }
     >
-      <p className="text-sm text-muted">{description}</p>
+      <p className="text-muted">{description}</p>
     </Modal>
   );
 }

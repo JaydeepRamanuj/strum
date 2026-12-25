@@ -134,8 +134,8 @@ describe('where pins show', () => {
     expect(
       within(section)
         .getAllByRole('link')
-        .map((l) => l.textContent),
-    ).toEqual(['Chill', 'Gym']);
+        .map((l) => l.getAttribute('href')),
+    ).toEqual(['/discover/playlist/b', '/discover/playlist/a']);
     fireEvent.click(within(section).getByRole('button', { name: 'Unpin Chill' }));
     expect(setPinned).toHaveBeenCalledWith('u1', 'b', false);
   });
@@ -152,6 +152,6 @@ describe('where pins show', () => {
   it('lists them as cards in Library', () => {
     pins.initial = ['a'];
     show(<PinnedLibrarySection />);
-    expect(screen.getByRole('link', { name: /Gym/ })).toHaveTextContent('Rahul · 1 song');
+    expect(screen.getByRole('link', { name: /Gym/ })).toHaveTextContent('Rahul, 1 song');
   });
 });

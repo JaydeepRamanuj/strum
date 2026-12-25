@@ -1,0 +1,65 @@
+import type { PublicPlaylist } from '@/features/discover/publicPlaylists';
+import { normalizeText } from '@/lib/keywords';
+import type { Playlist } from '@/types/playlist';
+import type { Song } from '@/types/song';
+
+export type QuickSearchItem =
+  | { kind: 'song'; song: Song }
+  | { kind: 'playlist'; id: string; name: string; to: string; songIds: string[] }
+  | { kind: 'page'; label: string; to: string }
+  | { kind: 'search'; query: string };
+
+export const QUICK_PAGES = [
+  { label: 'Home', to: '/' },
+  { label: 'Discover', to: '/discover' },
+  { label: 'Rooms', to: '/rooms' },
+  { label: 'Trending', to: '/trending' },
+  { label: 'Library', to: '/library' },
+  { label: 'Downloads', to: '/library?view=downloads' },
+  { label: 'Upload songs', to: '/upload' },
+  { label: 'Settings and themes', to: '/settings' },
+];
+
+const MAX_SONGS = 5;
+const MAX_PLAYLISTS = 4;
+
+/** What quick search offers: only pages before anything is typed, then songs and playlists first. */
+export function quickSearchItems(
+  query: string,
+  songs: Song[],
+  own: Playlist[],
+  shared: PublicPlaylist[],
+): QuickSearchItem[] {
+  const words = normalizeText(query).split(' ').filter(Boolean);
+  const matches = (...texts: (string | null)[]) => {
+    const text = normalizeText(texts.filter(Boolean).join(' '));
+    return words.every((w) => text.includes(w));
+  };
+  const pages = QUICK_PAGES.filter((p) => matches(p.label)).map((p): QuickSearchItem => ({
+    kind: 'page',
+    ...p,
+  }));
+  if (words.length === 0) return pages;
+
+  const ownIds = new Set(own.map((p) => p.id));
+  const playlists = [
+    ...own.map((p) => ({ ...p, to: `/playlist/${p.id}` })),
+    ...shared
+      .filter((p) => !ownIds.has(p.id))
+      .map((p) => ({ ...p, to: `/discover/playlist/${p.id}` })),
+  ];
+  return [
+    ...songs
+      .filter((s) => matches(s.title, s.artist, s.album))
+      .slice(0, MAX_SONGS)
+      .map((song): QuickSearchItem => ({ kind: 'song', song })),
+    ...playlists
+      .filter((p) => matches(p.name))
+      .slice(0, MAX_PLAYLISTS)
+      .map(({ id, name, to, songIds }): QuickSearchItem => {
+        return { kind: 'playlist', id, name, to, songIds };
+      }),
+    ...pages,
+    { kind: 'search', query: query.trim() },
+  ];
+}

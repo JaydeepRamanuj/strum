@@ -4,6 +4,7 @@
  */
 
 import { Mp3Index } from './mp3Frames';
+import { saveWave } from './waveformStore';
 
 /** A song as the audio engine sees it. */
 export interface Track {
@@ -103,6 +104,7 @@ export class TrackData {
       this.index.finish();
       if (this.index.bad) throw new Error('Not a streamable MP3');
       this.complete = true;
+      saveWave(this.track.id, this.index.loudness);
     } catch {
       if (signal.aborted) return;
       this.failed = true;

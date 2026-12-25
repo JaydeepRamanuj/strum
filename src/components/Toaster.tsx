@@ -1,4 +1,3 @@
-import clsx from 'clsx';
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { useToastStore, type ToastKind } from './toastStore';
 
@@ -6,12 +5,6 @@ const icons: Record<ToastKind, typeof Info> = {
   info: Info,
   success: CircleCheck,
   error: CircleAlert,
-};
-
-const colors: Record<ToastKind, string> = {
-  info: 'text-muted',
-  success: 'text-accent',
-  error: 'text-danger',
 };
 
 /** Renders active toasts. Mount once near the root. */
@@ -22,7 +15,7 @@ export function Toaster() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--spacing-player)+var(--spacing-tabbar)+env(safe-area-inset-bottom)+0.75rem)] z-[60] flex flex-col items-center gap-2 px-4 md:bottom-[calc(var(--spacing-player)+1rem)]"
+      className="pointer-events-none fixed inset-x-3 bottom-[calc(var(--spacing-mini)+var(--spacing-tabbar)+env(safe-area-inset-bottom)+0.75rem)] z-[60] flex flex-col items-center gap-2 md:bottom-[calc(var(--spacing-player)+1rem)]"
     >
       {toasts.map((t) => {
         const Icon = icons[t.kind];
@@ -30,10 +23,10 @@ export function Toaster() {
           <div
             key={t.id}
             role={t.kind === 'error' ? 'alert' : 'status'}
-            className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-lg border border-border bg-surface-2 px-4 py-3 text-sm shadow-xl"
+            className="pointer-events-auto flex max-w-md animate-rise items-center gap-2.5 rounded-[10px] bg-fg py-1 pr-1 pl-3.5 text-bg shadow-pop"
           >
-            <Icon className={clsx('mt-0.5 size-4 shrink-0', colors[t.kind])} aria-hidden />
-            <p className="flex-1">{t.message}</p>
+            <Icon className="size-4 shrink-0" aria-hidden />
+            <p className="min-w-0 flex-1 py-1.5">{t.message}</p>
             {t.action && (
               <button
                 type="button"
@@ -41,7 +34,7 @@ export function Toaster() {
                   t.action?.onClick();
                   dismiss(t.id);
                 }}
-                className="font-semibold text-accent hover:underline"
+                className="ml-1 font-medium whitespace-nowrap underline underline-offset-4"
               >
                 {t.action.label}
               </button>
@@ -50,7 +43,7 @@ export function Toaster() {
               type="button"
               aria-label="Dismiss"
               onClick={() => dismiss(t.id)}
-              className="text-muted hover:text-fg"
+              className="grid size-8 shrink-0 place-items-center opacity-70 hover:opacity-100"
             >
               <X className="size-4" aria-hidden />
             </button>

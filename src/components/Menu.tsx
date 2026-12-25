@@ -1,5 +1,6 @@
 import clsx from 'clsx';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Popover } from './Popover';
 
 export interface MenuItem {
   label: string;
@@ -7,6 +8,8 @@ export interface MenuItem {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** Draws a line above this item. */
+  separated?: boolean;
 }
 
 interface MenuProps {
@@ -14,100 +17,86 @@ interface MenuProps {
   trigger: (props: { open: boolean; toggle: () => void }) => ReactNode;
   items: MenuItem[];
   align?: 'start' | 'end';
-  /** Open above the trigger instead of below (e.g. in a footer). */
-  up?: boolean;
-  /** Non-interactive content shown above the items (e.g. account name/email). */
+  /** What the menu is about, shown above the items (e.g. a song's cover and title). */
   header?: ReactNode;
+  className?: string;
 }
 
-/** Space kept clear at the bottom: mobile tab bar + mini-player, or the desktop player bar. */
-function bottomChromePx(): number {
-  const desktop = window.matchMedia?.('(min-width: 48rem)').matches ?? false;
-  return desktop ? 80 : 136;
-}
-
-/**
- * Simple dropdown menu. Closes on outside click, Escape, or selection.
- * Opens upwards when there isn't room below (e.g. the last rows above the mobile player).
- */
-export function Menu({ trigger, items, align = 'end', up = false, header }: MenuProps) {
+/** Actions behind a button. Arrow keys move, Enter chooses, Escape or a click outside closes. */
+export function Menu({ trigger, items, align = 'end', header, className }: MenuProps) {
   const [open, setOpen] = useState(false);
-  const [flip, setFlip] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
-  useLayoutEffect(() => {
-    if (!open || up) return;
-    const list = listRef.current;
-    const root = rootRef.current;
-    if (!list || !root) return;
-    const below = window.innerHeight - bottomChromePx() - root.getBoundingClientRect().bottom;
-    const above = root.getBoundingClientRect().top;
-    const needed = list.offsetHeight + 4;
-    setFlip(needed > below && above > below);
-  }, [open, up]);
+  const buttons = () => [
+    ...(listRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []),
+  ];
+  const close = () => {
+    setOpen(false);
+    rootRef.current?.querySelector('button')?.focus({ preventScroll: true });
+  };
 
   useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
+    if (open) buttons()[0]?.focus({ preventScroll: true });
   }, [open]);
 
+  const onKeyDown = (e: KeyboardEvent) => {
+    const all = buttons();
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (to !== undefined) {
+      e.preventDefault();
+      all[(to + all.length) % all.length]?.focus();
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      close();
+    }
+    // The page's shortcuts (space, arrows) belong to the player; not while a menu is open.
+    e.stopPropagation();
+    e.nativeEvent.stopImmediatePropagation();
+  };
+
   return (
-    <div ref={rootRef} className="relative inline-block">
-      {trigger({
-        open,
-        toggle: () => {
-          setFlip(false);
-          setOpen((o) => !o);
-        },
-      })}
+    <div ref={rootRef} className={className ?? 'inline-flex'}>
+      {trigger({ open, toggle: () => setOpen((o) => !o) })}
       {open && (
-        <ul
-          ref={listRef}
-          role="menu"
-          className={clsx(
-            'absolute z-40 min-w-44 rounded-lg border border-border bg-surface-2 p-1 shadow-xl',
-            align === 'end' ? 'right-0' : 'left-0',
-            up || flip ? 'bottom-full mb-1' : 'mt-1',
-          )}
-        >
+        <Popover anchor={rootRef} align={align} onClose={close}>
           {header && (
-            <li role="none" className="mb-1 max-w-64 border-b border-border pb-1">
+            <div className="mb-1.5 max-w-full border-b border-border px-3 pt-2 pb-3 md:max-w-72 md:px-2 md:pt-1.5 md:pb-2.5">
               {header}
-            </li>
+            </div>
           )}
-          {items.map((item) => (
-            <li key={item.label} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                disabled={item.disabled}
-                onClick={() => {
-                  setOpen(false);
-                  item.onSelect();
-                }}
-                className={clsx(
-                  'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm hover:bg-zinc-700 disabled:opacity-50',
-                  item.danger && 'text-danger',
-                )}
+          <ul ref={listRef} role="menu" onKeyDown={onKeyDown}>
+            {items.map((item) => (
+              <li
+                key={item.label}
+                role="none"
+                className={clsx(item.separated && 'mt-1.5 border-t border-border pt-1.5')}
               >
-                {item.icon && <span className="[&_svg]:size-4">{item.icon}</span>}
-                {item.label}
-              </button>
-            </li>
-          ))}
-        </ul>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={item.disabled}
+                  onClick={() => {
+                    close();
+                    item.onSelect();
+                  }}
+                  className={clsx(
+                    'flex min-h-11.5 w-full items-center gap-3 rounded-lg px-3 text-left whitespace-nowrap outline-none hover:bg-hover focus-visible:bg-hover disabled:opacity-45 md:min-h-9 md:rounded-[7px] md:px-2.5',
+                    item.danger && 'text-danger',
+                  )}
+                >
+                  {item.icon && (
+                    <span className={clsx('[&_svg]:size-4', !item.danger && 'text-muted')}>
+                      {item.icon}
+                    </span>
+                  )}
+                  {item.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Popover>
       )}
     </div>
   );

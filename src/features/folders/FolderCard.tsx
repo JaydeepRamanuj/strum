@@ -1,5 +1,6 @@
 import { Folder as FolderIcon } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
+import { cardButtonClass } from '@/components/cardGrid';
 import type { Folder } from '@/types/folder';
 import { FolderActionsMenu } from './FolderActionsMenu';
 
@@ -17,23 +18,17 @@ export function FolderCard({ folder, playlistCount, folderCount }: FolderCardPro
   ].filter(Boolean);
 
   return (
-    <div className="group relative">
-      <NavLink
-        to={`/folder/${folder.id}`}
-        className="block rounded-xl p-2 transition-colors hover:bg-surface-2"
-      >
-        <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-surface-2">
-          <FolderIcon className="size-1/3 text-muted" aria-hidden />
+    <div className="group/card relative">
+      <NavLink to={`/folder/${folder.id}`} className="block">
+        <div className="grid aspect-square w-full place-items-center rounded-[10px] border border-border bg-surface text-accent">
+          <FolderIcon className="size-7.5" aria-hidden />
         </div>
-        <p className="mt-2 truncate text-sm font-medium">{folder.name}</p>
-        <p className="truncate text-xs text-muted">{parts.join(' · ')}</p>
+        <p className="mt-2 truncate font-medium underline-offset-3 group-hover/card:underline">
+          {folder.name}
+        </p>
+        <p className="truncate text-xs text-muted">{parts.join(', ')}</p>
       </NavLink>
-      <div className="absolute top-3 right-3">
-        <FolderActionsMenu
-          folder={folder}
-          triggerClassName="bg-black/50 text-white hover:bg-black/70 hover:text-white"
-        />
-      </div>
+      <FolderActionsMenu folder={folder} triggerClassName={cardButtonClass} />
     </div>
   );
 }

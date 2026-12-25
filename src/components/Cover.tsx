@@ -9,10 +9,10 @@ interface CoverProps {
   seed: string;
   alt?: string;
   className?: string;
-  rounded?: 'sm' | 'md' | 'full';
+  rounded?: 'none' | 'sm' | 'md';
 }
 
-const radius = { sm: 'rounded', md: 'rounded-lg', full: 'rounded-full' };
+const radius = { none: '', sm: 'rounded-[5px]', md: 'rounded-xl' };
 
 export function Cover({ src, seed, alt = '', className, rounded = 'sm' }: CoverProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);

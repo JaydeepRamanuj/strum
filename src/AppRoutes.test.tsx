@@ -311,7 +311,7 @@ describe('profile menu', () => {
     const auth = fakeAuth();
     renderAt('/', auth);
     fireEvent.click(screen.getAllByRole('button', { name: 'Account' })[0]);
-    const menu = screen.getByRole('menu');
+    const menu = screen.getByRole('menu').parentElement;
     expect(menu).toHaveTextContent('Asha Test');
     expect(menu).toHaveTextContent('asha@example.com');
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));

@@ -4,7 +4,13 @@ import { streamIsMp3, streamUrl } from '@/config/cloudinary';
 import type { PlaySource, RepeatMode } from '@/types/player';
 import type { Song } from '@/types/song';
 import { audioEngine, MEDIA_ERR_DECODE, type EngineEvent, type Track } from './audioEngine';
-import { loadVolume, saveVolume, type QueueSnapshot } from './playerPersistence';
+import {
+  loadQueueOpen,
+  loadVolume,
+  saveQueueOpen,
+  saveVolume,
+  type QueueSnapshot,
+} from './playerPersistence';
 import { initMediaSession, updateMediaSession } from './mediaSession';
 import { moveItem, nextIndex, prevTarget, shuffleAround } from './queueLogic';
 import { warmStream } from './nextTrack';
@@ -593,7 +599,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   shuffle: false,
   repeat: 'off',
   source: null,
-  queueOpen: false,
+  queueOpen: loadQueueOpen(),
   roomId: null,
 
   playList: (songs, startIndex, source) => {
@@ -774,7 +780,10 @@ export const usePlayerStore = create<PlayerState>(() => ({
     set({ muted });
   },
 
-  setQueueOpen: (open) => set({ queueOpen: open }),
+  setQueueOpen: (open) => {
+    set({ queueOpen: open });
+    saveQueueOpen(open);
+  },
 
   restore: (snapshot) => {
     if (snapshot.songs.length === 0) return;

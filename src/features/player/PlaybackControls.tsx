@@ -22,55 +22,61 @@ export function PlaybackControls({ size = 'md' }: PlaybackControlsProps) {
   const repeatLabel =
     repeat === 'off' ? 'Repeat off' : repeat === 'all' ? 'Repeat all' : 'Repeat one';
 
+  const side = big ? 'size-4.5' : 'size-4';
+  const skip = big ? 'size-6 fill-current' : 'size-[19px] fill-current';
+  const locked = !hasSong || inRoom;
+
   return (
-    <div className="flex items-center justify-center gap-2">
+    <div className={clsx('flex items-center', big ? 'justify-between' : 'gap-0.5')}>
       <IconButton
         label={shuffle ? 'Shuffle on' : 'Shuffle off'}
         aria-pressed={shuffle}
-        size="sm"
-        className={clsx(shuffle && 'text-accent')}
-        icon={<Shuffle className="size-4" />}
+        size={big ? 'lg' : 'sm'}
+        className={clsx(shuffle && 'text-accent!')}
+        icon={<Shuffle className={side} />}
         onClick={toggleShuffle}
-        disabled={!hasSong || inRoom}
+        disabled={locked}
       />
       <IconButton
         label="Previous"
-        size={big ? 'lg' : 'md'}
-        icon={<SkipBack className={big ? 'size-7' : 'size-5'} />}
+        size={big ? 'lg' : 'sm'}
+        className="text-fg!"
+        icon={<SkipBack className={skip} />}
         onClick={prev}
-        disabled={!hasSong || inRoom}
+        disabled={locked}
       />
-      <IconButton
-        label={isPlaying ? 'Pause' : 'Play'}
-        size={big ? 'lg' : 'md'}
-        className={clsx(
-          'bg-fg text-bg hover:bg-zinc-200 hover:text-bg',
-          big ? 'size-16' : 'size-10',
-        )}
-        icon={
-          isPlaying ? (
-            <Pause className={big ? 'size-7' : 'size-5'} />
-          ) : (
-            <Play className={clsx(big ? 'size-7' : 'size-5', 'translate-x-px')} />
-          )
-        }
+      <button
+        type="button"
+        aria-label={isPlaying ? 'Pause' : 'Play'}
+        title={isPlaying ? 'Pause' : 'Play'}
         onClick={togglePlay}
         disabled={!hasSong}
-      />
+        className={clsx(
+          'grid shrink-0 place-items-center bg-accent text-accent-fg transition-transform hover:brightness-108 active:scale-95 disabled:opacity-45',
+          big ? 'h-13.5 w-17 rounded-[13px]' : 'mx-1.5 h-9.5 w-11 rounded-[9px]',
+        )}
+      >
+        {isPlaying ? (
+          <Pause className={clsx('fill-current', big ? 'size-6' : 'size-4.5')} aria-hidden />
+        ) : (
+          <Play className={clsx('fill-current', big ? 'size-6' : 'size-4.5')} aria-hidden />
+        )}
+      </button>
       <IconButton
         label="Next"
-        size={big ? 'lg' : 'md'}
-        icon={<SkipForward className={big ? 'size-7' : 'size-5'} />}
+        size={big ? 'lg' : 'sm'}
+        className="text-fg!"
+        icon={<SkipForward className={skip} />}
         onClick={next}
-        disabled={!hasSong || inRoom}
+        disabled={locked}
       />
       <IconButton
         label={repeatLabel}
-        size="sm"
-        className={clsx(repeat !== 'off' && 'text-accent')}
-        icon={<RepeatIcon className="size-4" />}
+        size={big ? 'lg' : 'sm'}
+        className={clsx(repeat !== 'off' && 'text-accent!')}
+        icon={<RepeatIcon className={side} />}
         onClick={cycleRepeat}
-        disabled={!hasSong || inRoom}
+        disabled={locked}
       />
     </div>
   );

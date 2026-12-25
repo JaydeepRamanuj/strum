@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from './Button';
+import { inputClass, labelClass } from './fieldStyles';
 import { Modal } from './Modal';
 import { toast } from './toastStore';
 import { friendlyError } from '@/lib/errors';
@@ -14,9 +15,6 @@ interface NamePromptModalProps {
   /** Throws to keep the dialog open. Errors with a friendly message are shown as they are. */
   onSubmit: (name: string) => Promise<void>;
 }
-
-const inputClass =
-  'h-10 w-full rounded-lg border border-border bg-surface-2 px-3 text-sm outline-none focus:border-accent';
 
 /** Asks for a single name. Parent should remount it (key) for each use so the field resets. */
 export function NamePromptModal({
@@ -51,7 +49,7 @@ export function NamePromptModal({
     <Modal open={open} onClose={onClose} title={title}>
       <form onSubmit={submit} className="space-y-3">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium text-muted">{label}</span>
+          <span className={labelClass}>{label}</span>
           <input
             autoFocus
             value={name}

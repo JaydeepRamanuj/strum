@@ -1,17 +1,10 @@
-import {
-  ArrowLeft,
-  ListMusic,
-  ListPlus,
-  Pin,
-  PinOff,
-  Play,
-  Plus,
-  Shuffle,
-  UsersRound,
-} from 'lucide-react';
+import { ListMusic, CopyPlus, Pin, PinOff, Play, Plus, Shuffle, UsersRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { BackLink } from '@/components/BackLink';
 import { Button } from '@/components/Button';
+import { buttonClass } from '@/components/buttonStyles';
+import { CollectionHeader } from '@/components/CollectionHeader';
 import { EmptyState } from '@/components/EmptyState';
 import { Spinner } from '@/components/Spinner';
 import { toast } from '@/components/toastStore';
@@ -111,111 +104,90 @@ export function DiscoverPlaylistPage() {
   const hidden = playlist.songIds.length - songs.length;
 
   return (
-    <>
-      <div className="px-4 pt-4 md:px-8">
-        <Link
-          to="/discover?tab=playlists"
-          className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          Discover
-        </Link>
-      </div>
-      <header className="flex flex-col gap-5 px-4 pt-4 pb-4 md:flex-row md:items-end md:gap-8 md:px-8">
-        <PlaylistCover
-          coverUrl={playlist.coverUrl}
-          songs={songs}
-          seed={playlist.id}
-          className="w-40 md:w-52"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold tracking-wider text-muted uppercase">
-            {playlist.collaborative ? 'Collaborative playlist' : 'Public playlist'}
-          </p>
-          <h1 className="mt-1 line-clamp-2 text-3xl font-bold break-words md:text-4xl">
-            {playlist.name}
-          </h1>
-          <p className="mt-2 text-sm text-muted">
-            {mine ? 'Shared by you' : `Shared by ${playlist.ownerName}`} · {songs.length}{' '}
-            {songs.length === 1 ? 'song' : 'songs'} · {formatTotalDuration(totalDurationSec(songs))}
-          </p>
-          {playlist.collaborative && (
-            <p className="mt-1 flex items-center gap-1 text-xs text-muted">
-              <UsersRound className="size-3.5 shrink-0" aria-hidden />
-              Friends can add songs
-            </p>
-          )}
-          {hidden > 0 && (
-            <p className="mt-1 text-xs text-muted">
-              {hidden === 1
-                ? '1 song is no longer public and is hidden.'
-                : `${hidden} songs are no longer public and are hidden.`}
-            </p>
-          )}
-          {playlist.description && (
-            <p className="mt-2 text-sm text-muted">{playlist.description}</p>
-          )}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+    <div className="pb-7">
+      <BackLink to="/discover?tab=playlists">Discover</BackLink>
+      <CollectionHeader
+        image={
+          <PlaylistCover
+            coverUrl={playlist.coverUrl}
+            songs={songs}
+            seed={playlist.id}
+            className="w-37 md:w-43"
+          />
+        }
+        kind={playlist.collaborative ? 'Collaborative playlist' : 'Public playlist'}
+        title={playlist.name}
+        meta={`Shared by ${mine ? 'you' : playlist.ownerName}, ${songs.length} ${songs.length === 1 ? 'song' : 'songs'}, ${formatTotalDuration(totalDurationSec(songs))}`}
+        actions={
+          <>
             <Button onClick={() => play(false)}>
-              <Play className="size-4" aria-hidden />
+              <Play className="fill-current" aria-hidden />
               Play
             </Button>
             <Button variant="secondary" onClick={() => play(true)}>
-              <Shuffle className="size-4" aria-hidden />
+              <Shuffle aria-hidden />
               Shuffle
             </Button>
             {canAdd && (
               <Button variant="secondary" onClick={() => setAdding(true)}>
-                <Plus className="size-4" aria-hidden />
+                <Plus aria-hidden />
                 Add songs
               </Button>
             )}
             {mine ? (
-              <Link
-                to={`/playlist/${playlist.id}`}
-                className="text-sm font-medium text-accent hover:underline"
-              >
+              <Link to={`/playlist/${playlist.id}`} className={buttonClass('secondary')}>
                 Manage in your playlists
               </Link>
             ) : (
               <>
                 <Button variant="secondary" onClick={() => togglePin(playlist)}>
-                  {pinned ? (
-                    <PinOff className="size-4" aria-hidden />
-                  ) : (
-                    <Pin className="size-4" aria-hidden />
-                  )}
+                  {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
                   {pinned ? 'Unpin' : 'Pin'}
                 </Button>
                 <Button variant="secondary" onClick={() => void save()} disabled={saving}>
-                  <ListPlus className="size-4" aria-hidden />
-                  Save to my playlists
+                  <CopyPlus aria-hidden />
+                  Save a copy
                 </Button>
               </>
             )}
-          </div>
-        </div>
-      </header>
+          </>
+        }
+      >
+        {playlist.collaborative && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-xs">
+            <UsersRound className="size-4 shrink-0" aria-hidden />
+            Friends can add songs
+          </p>
+        )}
+        {hidden > 0 && (
+          <p className="mt-1 text-xs">
+            {hidden === 1
+              ? '1 song is no longer public and is hidden.'
+              : `${hidden} songs are no longer public and are hidden.`}
+          </p>
+        )}
+        {playlist.description && (
+          <p className="mt-2 max-w-[60ch] text-fg">{playlist.description}</p>
+        )}
+      </CollectionHeader>
 
-      <div className="px-4 md:px-8">
-        <DiscoverSongList
-          songs={songs}
-          source={source}
-          byline={(song) => {
-            const by = playlist.addedBy[song.id];
-            return by && `Added by ${by.uid === uid ? 'you' : by.name}`;
-          }}
-          onRemove={(song) =>
-            canAdd && playlist.addedBy[song.id]?.uid === uid
-              ? () => remove(song.id, song.title)
-              : undefined
-          }
-        />
-      </div>
+      <DiscoverSongList
+        songs={songs}
+        source={source}
+        byline={(song) => {
+          const by = playlist.addedBy[song.id];
+          return by && { verb: 'Added by', name: by.uid === uid ? 'You' : by.name };
+        }}
+        onRemove={(song) =>
+          canAdd && playlist.addedBy[song.id]?.uid === uid
+            ? () => remove(song.id, song.title)
+            : undefined
+        }
+      />
 
       {adding && canAdd && (
         <AddSongsDialog playlist={playlist} library={playable} onClose={() => setAdding(false)} />
       )}
-    </>
+    </div>
   );
 }

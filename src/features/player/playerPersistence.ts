@@ -1,8 +1,10 @@
+import { isWideScreen } from '@/lib/mediaQuery';
 import type { PlaySource } from '@/types/player';
 import type { Song } from '@/types/song';
 
 const QUEUE_KEY = 'strum.player.queue';
 const VOLUME_KEY = 'strum.player.volume';
+const QUEUE_PANEL_KEY = 'strum.player.queuePanel';
 
 export interface QueueSnapshot {
   songs: Song[];
@@ -56,5 +58,27 @@ export function saveVolume(volume: number): void {
     localStorage.setItem(VOLUME_KEY, String(volume));
   } catch {
     // Not persisted; the default volume applies next time.
+  }
+}
+
+/**
+ * Whether the queue starts open. On a wide screen it is a panel beside the page: open unless the user
+ * closed it. On phones it is a sheet over the page, so it always starts closed.
+ */
+export function loadQueueOpen(): boolean {
+  if (!window.matchMedia?.('(min-width: 75rem)').matches) return false;
+  try {
+    return localStorage.getItem(QUEUE_PANEL_KEY) !== 'closed';
+  } catch {
+    return true;
+  }
+}
+
+export function saveQueueOpen(open: boolean): void {
+  if (!isWideScreen()) return;
+  try {
+    localStorage.setItem(QUEUE_PANEL_KEY, open ? 'open' : 'closed');
+  } catch {
+    // Not persisted; the panel starts open next time.
   }
 }
