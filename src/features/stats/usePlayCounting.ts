@@ -17,6 +17,8 @@ export function usePlayCounting(): void {
   useEffect(() => {
     if (!uid) return;
     setPlayCountedHandler((song) => {
+      // Podcasts keep their own progress; these lists are about music.
+      if (song.podcast) return;
       recordPlay(uid, song.id).catch(() => undefined);
       if (song.isPublic) recordTrendingPlay(song.id).catch(() => undefined);
     });

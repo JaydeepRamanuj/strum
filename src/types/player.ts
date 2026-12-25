@@ -9,7 +9,8 @@ export interface PlaySource {
     | 'top'
     | 'recent'
     | 'downloads'
-    | 'room';
+    | 'room'
+    | 'podcast';
   id?: string;
   name: string;
 }

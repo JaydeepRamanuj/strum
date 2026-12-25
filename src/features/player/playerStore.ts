@@ -19,6 +19,10 @@ import { isDownloaded, offlineAudioUrl } from '@/features/offline/downloadsStore
 
 /** The next song is handed to the engine (which downloads it) from the middle of the current one, or this long before its end. */
 const PRELOAD_BEFORE_END_SEC = 60;
+/** Episodes are long: the next one is only downloaded once this one is nearly over. */
+const PRELOAD_EPISODE_BEFORE_END_SEC = 180;
+/** Formats every browser can play as uploaded. Episodes in these skip Cloudinary's conversion. */
+const PLAYABLE_ORIGINALS = ['mp3', 'm4a'];
 /** Playing but silent for this long (a hung load or stalled stream) counts as a network error. */
 export const STALL_TIMEOUT_MS = 12_000;
 /**
@@ -174,6 +178,25 @@ function recoverIfStuck(): void {
   resumeCurrent();
 }
 
+/** Podcast episodes play in order: shuffle and repeat don't apply (docs/phase-15-podcasts.md). */
+const repeatOf = (s: PlayerState): RepeatMode => (currentSong(s)?.podcast ? 'off' : s.repeat);
+
+let resumePoint: ((song: Song) => number) | null = null;
+
+/** Registers the function that says where an episode was left, in seconds (null removes it). */
+export function setResumePoint(fn: ((song: Song) => number) | null): void {
+  resumePoint = fn;
+}
+
+/** Songs start at 0:00; episodes where they were left. */
+const startOf = (song: Song | undefined): number =>
+  song?.podcast ? (resumePoint?.(song) ?? 0) : 0;
+
+const playsOriginal = (song: Song): boolean =>
+  !!song.podcast &&
+  !!song.audioUrl &&
+  PLAYABLE_ORIGINALS.includes((song.format ?? '').toLowerCase());
+
 /** The song can play without a connection. */
 function hasLocalAudio(songId: string): boolean {
   return isDownloaded(songId) || audioEngine.hasLocal(songId);
@@ -181,27 +204,44 @@ function hasLocalAudio(songId: string): boolean {
 
 /** What the engine needs to stream a song (a downloaded copy replaces the URL). */
 function trackFor(song: Song): Track {
+  if (playsOriginal(song)) {
+    const mp3 = song.format.toLowerCase() === 'mp3';
+    return { id: song.id, url: song.audioUrl, mp3, progressive: true };
+  }
   return {
     id: song.id,
     url: streamUrl(song.cloudinaryPublicId),
     mp3: streamIsMp3(song.format ?? ''),
+    ...(song.podcast && { progressive: true }),
   };
 }
 
 /** The song that plays when the current one ends, if it isn't a replay under repeat one. */
 function upcomingSong(s: PlayerState = get()): Song | null {
-  if (s.repeat === 'one') return null;
-  const n = nextIndex(s.index, s.queue.length, s.repeat);
+  const repeat = repeatOf(s);
+  if (repeat === 'one') return null;
+  const n = nextIndex(s.index, s.queue.length, repeat);
   return n === null ? null : s.queue[n];
 }
 
-/** The song the engine should join after the current one: under repeat one, the song itself. */
+/**
+ * The song the engine should join after the current one: under repeat one, the song itself. The engine
+ * always starts it at 0:00 and in the same way as the current one, so an episode that was left
+ * part-way, or that follows a song, is loaded on its own when its turn comes.
+ */
 function engineNextSong(s: PlayerState = get()): Song | null {
-  return s.repeat === 'one' ? currentSong(s) : upcomingSong(s);
+  const current = currentSong(s);
+  if (repeatOf(s) === 'one') return current;
+  const next = upcomingSong(s);
+  if (next?.podcast && (!current?.podcast || startOf(next) > 0)) return null;
+  return next;
 }
 
 const OFFLINE_NO_DOWNLOADS =
   "You're offline. Download songs while you're online to listen without a connection.";
+const OFFLINE_PODCAST = "You're offline. Podcasts need a connection to play.";
+/** Why nothing can play right now. */
+const offlineMessage = () => (currentSong()?.podcast ? OFFLINE_PODCAST : OFFLINE_NO_DOWNLOADS);
 
 /** Next downloaded song in the queue after `from` (wrapping), or null. Used while offline. */
 function nextDownloadedIndex(from: number): number | null {
@@ -253,7 +293,7 @@ function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh
     const alt = mode === 'recover' ? null : nextDownloadedIndex(get().index);
     if (alt === null) {
       if (mode === 'fresh') {
-        if (autoplay) stopWithMessage(OFFLINE_NO_DOWNLOADS);
+        if (autoplay) stopWithMessage(offlineMessage());
         // A restored queue: nothing is loaded, so play() has to load it at the saved position.
         else needsReload = true;
         return;
@@ -307,14 +347,17 @@ function loadCurrent(startAt: number, autoplay: boolean, mode: LoadMode = 'fresh
 }
 
 function goTo(index: number, mode: LoadMode = 'fresh'): void {
-  set({ index });
-  loadCurrent(0, true, mode);
+  const startAt = startOf(get().queue[index]);
+  // Together, so that nobody sees the new song at the old one's position.
+  set({ index, positionSec: startAt });
+  loadCurrent(startAt, true, mode);
 }
 
 /** Manual "next" wraps unless repeat is off; natural song ends follow the repeat setting. */
 function nextFor(manual: boolean): number | null {
   const s = get();
-  const repeat: RepeatMode = manual && s.repeat !== 'off' ? 'all' : s.repeat;
+  const own = repeatOf(s);
+  const repeat: RepeatMode = manual && own !== 'off' ? 'all' : own;
   return nextIndex(s.index, s.queue.length, repeat);
 }
 
@@ -330,12 +373,11 @@ function syncNext(drop = false): void {
   const s = get();
   const upNext = engineNextSong(s);
   const { positionSec, durationSec } = s;
+  const from = currentSong(s)?.podcast
+    ? durationSec - PRELOAD_EPISODE_BEFORE_END_SEC
+    : Math.min(durationSec / 2, durationSec - PRELOAD_BEFORE_END_SEC);
   const due =
-    upNext !== null &&
-    startedCurrent &&
-    s.isPlaying &&
-    durationSec > 0 &&
-    positionSec >= Math.min(durationSec / 2, durationSec - PRELOAD_BEFORE_END_SEC);
+    upNext !== null && startedCurrent && s.isPlaying && durationSec > 0 && positionSec >= from;
   if (!upNext || !due) {
     if (drop) {
       pendingNextId = null;
@@ -366,13 +408,14 @@ function syncNext(drop = false): void {
 function warmUpNext(): void {
   const upNext = upcomingSong();
   if (!upNext || upNext.id === currentSong()?.id) return;
-  if (!navigator.onLine || isDownloaded(upNext.id)) return;
+  if (!navigator.onLine || isDownloaded(upNext.id) || playsOriginal(upNext)) return;
   warmStream(upNext.cloudinaryPublicId);
 }
 
 function handleEnded(): void {
   const s = get();
-  if (s.repeat === 'one') {
+  const repeat = repeatOf(s);
+  if (repeat === 'one') {
     cancelRecovery();
     playTracker.reset();
     audioEngine.seek(0);
@@ -380,7 +423,7 @@ function handleEnded(): void {
     audioEngine.play();
     return;
   }
-  const n = nextIndex(s.index, s.queue.length, s.repeat);
+  const n = nextIndex(s.index, s.queue.length, repeat);
   if (n === null) {
     cancelRecovery();
     queueEnded = true;
@@ -447,7 +490,7 @@ function failCurrent(): void {
     const alt = nextDownloadedIndex(get().index);
     if (alt === null || consecutiveFailures >= get().queue.length) {
       stopWithMessage(
-        alt === null ? OFFLINE_NO_DOWNLOADS : "You're offline and these songs can't play.",
+        alt === null ? offlineMessage() : "You're offline and these songs can't play.",
       );
       return;
     }
@@ -455,6 +498,15 @@ function failCurrent(): void {
     return;
   }
   const song = currentSong();
+  if (song?.podcast) {
+    // Skipping a part would break the order.
+    needsReload = true;
+    retryAttempt = 0;
+    stopWithMessage(
+      `Couldn't play "${song.title}". If it was uploaded just now, try again in a few minutes.`,
+    );
+    return;
+  }
   consecutiveFailures++;
   if (song) toast.error(`Couldn't play "${song.title}". Skipping it.`);
   const n = nextIndex(get().index, get().queue.length, get().repeat);
@@ -485,7 +537,8 @@ function markStarted(): void {
  */
 function handleAdvanced(id: string, playing: boolean): void {
   const s = get();
-  let n = s.repeat === 'one' ? s.index : nextIndex(s.index, s.queue.length, s.repeat);
+  const repeat = repeatOf(s);
+  let n = repeat === 'one' ? s.index : nextIndex(s.index, s.queue.length, repeat);
   if (n === null || s.queue[n]?.id !== id) {
     // The queue changed just now: find the song after the current one.
     const found = s.queue.findIndex((song, i) => i > s.index && song.id === id);
@@ -609,16 +662,17 @@ export const usePlayerStore = create<PlayerState>(() => ({
   playList: (songs, startIndex, source) => {
     if (songs.length === 0) return;
     const start = Math.min(Math.max(0, startIndex), songs.length - 1);
-    const s = get();
-    const queue = s.shuffle ? shuffleAround(songs, songs[start].id) : [...songs];
+    const shuffle = get().shuffle && !songs[start].podcast;
+    const startAt = startOf(songs[start]);
     set({
-      queue,
+      queue: shuffle ? shuffleAround(songs, songs[start].id) : [...songs],
       originalQueue: [...songs],
-      index: s.shuffle ? 0 : start,
+      index: shuffle ? 0 : start,
+      positionSec: startAt,
       source,
       roomId: null,
     });
-    loadCurrent(0, true);
+    loadCurrent(startAt, true);
   },
 
   play: () => {
@@ -627,9 +681,9 @@ export const usePlayerStore = create<PlayerState>(() => ({
     const s = get();
     // The room's queue has run out: the room closes, it doesn't start over.
     if (queueEnded && s.roomId !== null) return;
-    if (queueEnded && s.repeat !== 'one') {
-      // Start over, or carry on if songs were added since the queue ended.
-      goTo(nextIndex(s.index, s.queue.length, s.repeat) ?? 0);
+    if (queueEnded && repeatOf(s) !== 'one') {
+      // Start over (a series: its last part), or carry on if songs were added since the queue ended.
+      goTo(nextIndex(s.index, s.queue.length, repeatOf(s)) ?? (cur.podcast ? s.index : 0));
       return;
     }
     if (!navigator.onLine && !hasLocalAudio(cur.id)) {
@@ -640,7 +694,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
         return;
       }
       // Nothing playable is loaded: jump to a downloaded song, or explain why not.
-      loadCurrent(0, true);
+      loadCurrent(startOf(cur), true);
       return;
     }
     if (needsReload) {
@@ -670,6 +724,7 @@ export const usePlayerStore = create<PlayerState>(() => ({
   next: () => {
     if (get().roomId !== null) return;
     const n = nextFor(true);
+    if (n === null && currentSong()?.podcast) return;
     if (n === null) {
       cancelRecovery();
       audioEngine.pause();
@@ -682,6 +737,11 @@ export const usePlayerStore = create<PlayerState>(() => ({
   prev: () => {
     const s = get();
     if (s.roomId !== null) return;
+    if (currentSong(s)?.podcast) {
+      // Always the previous part: restarting this one would lose the listener's place.
+      if (s.index > 0) goTo(s.index - 1);
+      return;
+    }
     const target = prevTarget(s.positionSec, s.index);
     if (target.action === 'restart') get().seek(0);
     else goTo(target.index);
@@ -753,7 +813,8 @@ export const usePlayerStore = create<PlayerState>(() => ({
 
   toggleShuffle: () => {
     const s = get();
-    if (s.roomId !== null) return;
+    // Also with songs queued after a series: its parts stay in order.
+    if (s.roomId !== null || s.queue.some((song) => song.podcast)) return;
     const cur = currentSong(s);
     if (!s.shuffle) {
       set({
@@ -768,7 +829,8 @@ export const usePlayerStore = create<PlayerState>(() => ({
   },
 
   cycleRepeat: () => {
-    if (get().roomId === null) set({ repeat: REPEAT_CYCLE[get().repeat] });
+    const s = get();
+    if (s.roomId === null && !currentSong(s)?.podcast) set({ repeat: REPEAT_CYCLE[s.repeat] });
   },
 
   setVolume: (volume) => {

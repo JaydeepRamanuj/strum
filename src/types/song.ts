@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore';
+import type { PodcastKind } from './podcast';
 
 /** `users/{uid}/songs/{songId}` (see docs/README.md → Data model). */
 export interface Song {
@@ -27,6 +28,8 @@ export interface Song {
    * library songs, which are always theirs.
    */
   owner?: SongOwner;
+  /** Set only on podcast episodes in the player's queue (features/podcasts/episodeSongs.ts). */
+  podcast?: SongPodcast;
   /** Null only for a just-written doc whose server timestamp hasn't resolved yet. */
   createdAt: Timestamp | null;
 }
@@ -37,8 +40,18 @@ export interface SongOwner {
   name: string;
 }
 
+/** Which podcast an episode in the queue belongs to. */
+export interface SongPodcast {
+  id: string;
+  title: string;
+  kind: PodcastKind;
+  /** 1 for the first part. */
+  part: number;
+  parts: number;
+}
+
 /** Fields the client writes when creating a song (the id, timestamps and search keywords are added by the API). */
 export type NewSong = Omit<
   Song,
-  'id' | 'deleted' | 'isPublic' | 'dupKey' | 'owner' | 'createdAt' | 'searchKeywords'
+  'id' | 'deleted' | 'isPublic' | 'dupKey' | 'owner' | 'podcast' | 'createdAt' | 'searchKeywords'
 >;
