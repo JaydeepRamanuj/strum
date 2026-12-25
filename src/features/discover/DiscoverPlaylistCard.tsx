@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Pin, PinOff } from 'lucide-react';
+import { Pin } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { IconButton } from '@/components/IconButton';
 import { PlaylistCover } from '@/features/playlists/PlaylistCover';
@@ -41,11 +41,11 @@ export function DiscoverPlaylistCard({
       {!mine && (
         <IconButton
           label={`${pinned ? 'Unpin' : 'Pin'} ${playlist.name}`}
-          icon={pinned ? <PinOff className="size-5" /> : <Pin className="size-5" />}
-          className={clsx(
-            'absolute top-3 right-3 bg-black/50 hover:bg-black/70',
-            pinned ? 'text-accent hover:text-accent' : 'text-white hover:text-white',
-          )}
+          // Filled while pinned. The colour is on the icon: the button sets its own muted colour.
+          icon={
+            <Pin className={clsx('size-5', pinned ? 'fill-current text-accent' : 'text-white')} />
+          }
+          className="absolute top-3 right-3 bg-black/50 hover:bg-black/70"
           onClick={onTogglePin}
         />
       )}

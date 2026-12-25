@@ -82,7 +82,7 @@ purge them in the app.
   (roughly 1 GB of storage *or* 1 GB of streaming per credit). Streaming a 128 kbps copy
   (`VITE_STREAM_QUALITY=128k`) keeps bandwidth down. Watch usage on the Cloudinary dashboard.
 - **Firebase (Spark):** generous for a few friends: 50k reads and 20k writes a day on Firestore. Each play
-  adds one small write for **Top songs**.
+  adds one small write for **My top songs**, plus one for **Trending** if the song is public.
 - Uploads use an unsigned preset: anyone who finds its name could upload to your account. Keep the preset
   restricted (audio and image formats, a size limit, a fixed folder, no overwrite) and rename it if it leaks.
 

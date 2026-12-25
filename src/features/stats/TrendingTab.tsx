@@ -16,7 +16,7 @@ export function TrendingTab() {
 
   return (
     <StatsTab
-      caption="Most played by everyone in the last 7 days"
+      caption="Most played, last 7 days"
       icon={<TrendingUp />}
       loading={loading}
       error={error}

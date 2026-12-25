@@ -50,7 +50,7 @@ export function StatsTab({
     <div className="px-4 pb-4 md:px-8">
       <div className="flex items-center justify-between gap-3 pb-2">
         <p className="text-sm text-muted">{caption}</p>
-        <Button variant="secondary" onClick={onPlayAll}>
+        <Button variant="secondary" className="shrink-0" onClick={onPlayAll}>
           <Play className="size-4" aria-hidden />
           Play all
         </Button>
