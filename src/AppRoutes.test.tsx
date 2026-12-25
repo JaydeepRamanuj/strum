@@ -37,6 +37,15 @@ vi.mock('@/features/stats/playStatsApi', () => ({
   },
 }));
 
+// Trending: nobody played anything this week.
+vi.mock('@/features/stats/trendingApi', () => ({
+  recordTrendingPlay: () => Promise.resolve(),
+  subscribeTrending: (onNext: (days: []) => void) => {
+    onNext([]);
+    return () => undefined;
+  },
+}));
+
 // Keeps Firebase out of this test: the library/upload pages read songs through songApi.
 vi.mock('@/features/library/songApi', () => ({
   subscribeSongs: (_uid: string, _deleted: boolean, onNext: (songs: []) => void) => {

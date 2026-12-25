@@ -33,6 +33,7 @@ Playlists can be made public too (see [phase-8-public-playlists-discover.md](pha
 | [phase-8-public-playlists-discover.md](phase-8-public-playlists-discover.md) | Public playlists; Discover tabs for playlists and artists |
 | [phase-9-offline-downloads.md](phase-9-offline-downloads.md) | Download songs to the device and play them offline |
 | [phase-10-continuous-stream.md](phase-10-continuous-stream.md) | No gap between songs (one continuous stream); app version in Settings |
+| [phase-11-trending-and-pins.md](phase-11-trending-and-pins.md) | Trending (everyone's plays), Recently played, pinned playlists |
 
 Phases are sequential; each one ends with a working, testable app.
 
@@ -101,6 +102,7 @@ users/{uid}
   photoURL: string | null
   createdAt: timestamp
   lastQueue?: { songIds: string[], index: number, positionSec: number }   ← resume playback
+  pinnedPlaylists?: string[]          ← ids of friends' publicPlaylists pinned to the sidebar, in pin order
 
 users/{uid}/songs/{songId}
   title: string
@@ -150,7 +152,12 @@ publicPlaylists/{playlistId}          ← same id as the owner's private playlis
 
 users/{uid}/playStats/{songId}        ← Top songs; songId may be a friend's public song
   count: number                       ← +1 each time the song is listened to for 30 s (or half of a short song)
-  lastPlayedAt: timestamp             ← breaks ties between equal counts
+  lastPlayedAt: timestamp             ← breaks ties between equal counts; Recently played sorts by it
+
+trendingDays/{Y-M-D}                  ← everyone's plays of public songs that UTC day, e.g. 2026-1-5
+  counts: { [songId]: number }        ← +1 per counted play
+  lastSongId: string                  ← the song the last write added to (the rules check it)
+  updatedAt: timestamp
 
 users/{uid}/folders/{folderId}
   name: string
@@ -167,7 +174,11 @@ users/{uid}/folders/{folderId}
 - **Discover** shows a public playlist's songs by looking them up in `publicSongs`, so a friend's song that stopped being public is hidden. A playlist with no public songs left isn't listed. Viewers can play it, queue its songs, or **Save to my playlists** (a private copy that keeps the same song ids).
 - **Artists** in Discover aren't stored: they are grouped in the browser from the public songs' artist tags (split on commas, `;`, `feat.`, `ft.`; not on `&`).
 
-**Top songs.** The player counts a play once per song load after 30 seconds of real listening (half the song if it is shorter than a minute); seeking adds nothing. The count is written with `increment(1)` to `users/{uid}/playStats/{songId}`; the rules only allow +1 per write and only for the owner. The Top songs page (`/top`) reads the 25 highest counts, drops songs that were deleted or made private, and shows the first 10. Stats are never shared.
+**Top songs.** The player counts a play once per song load after 30 seconds of real listening (half the song if it is shorter than a minute); seeking adds nothing. The count is written with `increment(1)` to `users/{uid}/playStats/{songId}`; the rules only allow +1 per write and only for the owner. **Trending → My top songs** (`/trending?tab=mine`) reads the 25 highest counts, drops songs that were deleted or made private, and shows the first 10. **Recently played** (`/trending?tab=recent`) reads the same documents by `lastPlayedAt`. These stats are never shared.
+
+**Trending.** A counted play of a *public* song also adds 1 to that song in `trendingDays/{today}`. The Trending page adds up the last 7 days (7 documents) and shows the 20 most played songs that are still public. Only totals are stored, never who played a song. The rules allow exactly +1, for a public song, on today's or yesterday's document. See [phase-11-trending-and-pins.md](phase-11-trending-and-pins.md).
+
+**Pinned playlists.** Pinning a friend's public playlist adds its id to `users/{uid}.pinnedPlaylists`. It is a link, not a copy, so it follows the owner's changes and is hidden while the playlist isn't shared.
 
 **Hierarchy:** Folder → Playlists → Songs (Spotify-style). A playlist can sit at the root (`folderId: null`) or inside one folder.
 
@@ -216,7 +227,7 @@ strum/
 │  │  ├─ pwa/                  ← install prompt, update toast, offline banner
 │  │  ├─ offline/              ← downloads: audio cache, downloads store, Downloads page, offline prompt
 │  │  ├─ settings/             ← account and storage, deleted files; admin duplicate check
-│  │  ├─ stats/                ← play counting and the Top songs page
+│  │  ├─ stats/                ← play counting and the Trending page (everyone, my top songs, recently played)
 │  │  └─ search/
 │  ├─ components/              ← shared UI (Button, Modal, Menu, Toast, Cover, …)
 │  ├─ lib/                     ← firestore helpers, formatters, keywords

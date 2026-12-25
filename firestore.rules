@@ -109,6 +109,18 @@ service cloud.firestore {
         && (resource == null || resource.data.ownerUid == request.auth.uid || isAdmin());
     }
 
+    // Trending: everyone's plays of public songs, one document per UTC day (id like 2026-1-5, no
+    // zero padding). A write adds exactly 1 to the song named in `lastSongId`, which must be public.
+    // Only today's and yesterday's documents can change. No user id is stored.
+    match /trendingDays/{day} {
+      allow read: if isFriend();
+      allow create: if isFriend() && validTrendingPlay(day, request.resource.data, {});
+      allow update: if isFriend()
+        && validTrendingPlay(day, request.resource.data, resource.data.counts);
+      allow delete: if false;
+    }
+
+    // Includes `lastQueue` and `pinnedPlaylists`, which only this user reads.
     match /users/{uid} {
       allow read, write: if isMe(uid);
 
@@ -223,6 +235,20 @@ service cloud.firestore {
       return d.count is int && d.count >= 1
         && d.lastPlayedAt is timestamp
         && d.keys().hasOnly(['count', 'lastPlayedAt']);
+    }
+    function dayId(t) {
+      return string(t.year()) + '-' + string(t.month()) + '-' + string(t.day());
+    }
+    // `before` is the day's counts as they are now ({} for the first play of the day).
+    function validTrendingPlay(day, d, before) {
+      return (day == dayId(request.time) || day == dayId(request.time - duration.value(1, 'd')))
+        && d.keys().hasOnly(['counts', 'lastSongId', 'updatedAt'])
+        && d.updatedAt == request.time
+        && d.lastSongId is string
+        && d.counts is map
+        && d.counts.diff(before).affectedKeys().hasOnly([d.lastSongId])
+        && d.counts[d.lastSongId] == before.get(d.lastSongId, 0) + 1
+        && exists(/databases/$(database)/documents/publicSongs/$(d.lastSongId));
     }
     function validFolder(d) {
       return d.name is string && d.name.size() > 0 && d.name.size() <= 100;
