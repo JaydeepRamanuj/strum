@@ -27,6 +27,15 @@ vi.mock('@/features/discover/publicPlaylistApi', () => ({
   },
 }));
 
+// Pinned playlists: none, so Firebase stays out of this test.
+vi.mock('@/features/discover/pinApi', () => ({
+  setPinned: () => Promise.resolve(),
+  subscribePinnedIds: (_uid: string, onNext: (ids: []) => void) => {
+    onNext([]);
+    return () => undefined;
+  },
+}));
+
 // Play stats: no plays yet, and recording one goes nowhere.
 vi.mock('@/features/stats/playStatsApi', () => ({
   recordPlay: () => Promise.resolve(),

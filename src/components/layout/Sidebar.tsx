@@ -2,6 +2,7 @@ import clsx from 'clsx';
 import { AudioLines } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { ProfileMenu } from '@/features/auth/ProfileMenu';
+import { SidebarPinned } from '@/features/discover/SidebarPinned';
 import { OfflineBadge } from '@/features/offline/OfflineBadge';
 import { SidebarPlaylists } from '@/features/playlists/SidebarPlaylists';
 import { UploadBadge } from '@/features/upload/UploadBadge';
@@ -40,6 +41,7 @@ export function Sidebar() {
         </ul>
       </nav>
 
+      <SidebarPinned />
       <SidebarPlaylists />
 
       <div className="border-t border-border pt-2">

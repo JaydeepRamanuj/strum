@@ -1,4 +1,4 @@
-import { ArrowLeft, ListMusic, ListPlus, Play, Shuffle } from 'lucide-react';
+import { ArrowLeft, ListMusic, ListPlus, Pin, PinOff, Play, Shuffle } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/Button';
@@ -14,10 +14,11 @@ import { friendlyError } from '@/lib/errors';
 import { formatTotalDuration } from '@/lib/formatters';
 import { DiscoverSongList } from './DiscoverSongList';
 import { DISCOVER_SOURCE, type PublicSong } from './publicSongs';
+import { usePins } from './usePins';
 import { usePublicPlaylists } from './usePublicPlaylists';
 import { usePublicSongs } from './usePublicSongs';
 
-/** A public playlist: play it, or save a copy to your own playlists. Read-only. */
+/** A public playlist: play it, pin it, or save a copy to your own playlists. Read-only. */
 export function DiscoverPlaylistPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -25,6 +26,7 @@ export function DiscoverPlaylistPage() {
   const uid = user?.uid ?? null;
   const { playlists, loading: playlistsLoading } = usePublicPlaylists();
   const { songs: publicSongs, loading: songsLoading } = usePublicSongs();
+  const { pinnedIds, togglePin } = usePins();
   const [saving, setSaving] = useState(false);
 
   const playlist = playlists.find((p) => p.id === id);
@@ -58,6 +60,7 @@ export function DiscoverPlaylistPage() {
   }
 
   const mine = playlist.ownerUid === uid;
+  const pinned = pinnedIds.includes(playlist.id);
   const play = (shuffle: boolean) => {
     const store = usePlayerStore.getState();
     if (shuffle && !store.shuffle) store.toggleShuffle();
@@ -140,10 +143,20 @@ export function DiscoverPlaylistPage() {
                 Manage in your playlists
               </Link>
             ) : (
-              <Button variant="secondary" onClick={() => void save()} disabled={saving}>
-                <ListPlus className="size-4" aria-hidden />
-                Save to my playlists
-              </Button>
+              <>
+                <Button variant="secondary" onClick={() => togglePin(playlist)}>
+                  {pinned ? (
+                    <PinOff className="size-4" aria-hidden />
+                  ) : (
+                    <Pin className="size-4" aria-hidden />
+                  )}
+                  {pinned ? 'Unpin' : 'Pin'}
+                </Button>
+                <Button variant="secondary" onClick={() => void save()} disabled={saving}>
+                  <ListPlus className="size-4" aria-hidden />
+                  Save to my playlists
+                </Button>
+              </>
             )}
           </div>
         </div>
